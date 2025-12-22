@@ -12,6 +12,7 @@ import {
     LayoutDashboard,
     FolderGit2,
     Zap,
+    GitPullRequest,
     ListTodo,
     Settings,
     Trash2,
@@ -28,6 +29,7 @@ import { version } from "../../../package.json";
 // Icon mapping for routes
 const routeIcons: Record<string, React.ReactNode> = {
     "/": <Bot className="w-5 h-5" />,
+    "/code-reviews": <GitPullRequest className="w-5 h-5" />,
     "/dashboard": <LayoutDashboard className="w-5 h-5" />,
     "/projects": <FolderGit2 className="w-5 h-5" />,
     "/instant-analysis": <Zap className="w-5 h-5" />,
@@ -101,7 +103,7 @@ export default function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
                                 flex flex-col min-w-0 transition-opacity duration-300
                                 ${collapsed ? 'opacity-0 w-0 hidden' : 'opacity-100'}
                             `}>
-                                <h1 className="font-bold text-xl tracking-tight text-primary whitespace-nowrap">
+                                <h1 className="font-bold text-2xl tracking-tight text-primary whitespace-nowrap">
                                     CeaAudit
                                 </h1>
                             </div>

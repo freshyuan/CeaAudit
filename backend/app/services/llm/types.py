@@ -20,6 +20,7 @@ class LLMProvider(str, Enum):
     MINIMAX = "minimax"      # MiniMax
     DOUBAO = "doubao"        # 字节豆包
     OLLAMA = "ollama"        # Ollama 本地大模型
+    MOCK = "mock"            # Mock Provider (for testing)
 
 
 @dataclass

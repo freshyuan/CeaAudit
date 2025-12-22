@@ -158,7 +158,9 @@ async def get_gitlab_branches(repo_url: str, token: str = None) -> List[str]:
         elif parsed.username and not parsed.password:
             extracted_token = parsed.username
     
-    path = parsed.path.strip('/').rstrip('.git')
+    path = parsed.path.strip('/')
+    if path.endswith('.git'):
+        path = path[:-4]
     if not path:
         raise Exception("GitLab 仓库 URL 格式错误")
     
@@ -213,7 +215,9 @@ async def get_gitlab_files(repo_url: str, branch: str, token: str = None, exclud
             extracted_token = parsed.username
     
     # 解析项目路径
-    path = parsed.path.strip('/').rstrip('.git')
+    path = parsed.path.strip('/')
+    if path.endswith('.git'):
+        path = path[:-4]
     if not path:
         raise Exception("GitLab 仓库 URL 格式错误")
     

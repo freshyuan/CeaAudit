@@ -339,6 +339,7 @@ Note:
         system_prompt = self._build_system_prompt(is_chinese)
         
         # 构建用户提示词
+        # 构建用户提示词
         if is_chinese:
             user_prompt = f"""编程语言: {language}
 
@@ -356,6 +357,44 @@ Please analyze the following code:
 
 {code_with_lines}"""
         
+        # Mock Logic for analyze_code
+        if self.config.provider == LLMProvider.MOCK:
+            logger.info("🤖 Using MOCK provider for analysis")
+            return {
+                "issues": [
+                    {
+                        "type": "security",
+                        "severity": "critical",
+                        "title": "SQL Injection Detected (Mock)",
+                        "description": "User input is directly concatenated into SQL query.",
+                        "suggestion": "Use parameterized queries.",
+                        "line": 9, 
+                        "column": 1,
+                        "code_snippet": "string sql = \"SELECT * FROM USERS WHERE NAME = '\" + input + \"';\";",
+                        "ai_explanation": "This is a simulated SQL injection finding.",
+                        "xai": {
+                            "what": "SQL Injection",
+                            "why": "Unsanitized input concatenation",
+                            "how": "Use prepared statements or parameterized queries"
+                        }
+                    }
+                ],
+                "quality_score": 10,
+                "summary": {
+                    "total_issues": 1,
+                    "critical_issues": 1, 
+                    "high_issues": 0,
+                    "medium_issues": 0,
+                    "low_issues": 0
+                },
+                "metrics": {
+                    "complexity": 50,
+                    "maintainability": 50,
+                    "security": 0,
+                    "performance": 80
+                }
+            }
+
         try:
             adapter = LLMFactory.create_adapter(self.config)
             
@@ -507,6 +546,91 @@ Please analyze the following code:
                     "finish_reason": response.finish_reason or "stop",
                 }
         else:
+            # 🔥 Debug: Log the provider type
+            import logging
+            # Check if Mock Mode is active (comprehensive check)
+            is_mock_key = (
+                self.config.api_key == "mock" or 
+                self._get_provider_api_key(self.config.provider) == "mock" or
+                getattr(settings, "LLM_API_KEY", "") == "mock"
+            )
+            is_mock_provider = str(self.config.provider) == "mock" or self.config.provider == LLMProvider.MOCK
+            
+            is_mock = is_mock_key or is_mock_provider
+            
+            logging.getLogger(__name__).info(
+                f"LLM Mode Check: is_mock={is_mock}, provider={self.config.provider}, "
+                f"config_key={self.config.api_key}, settings_key={getattr(settings, 'LLM_API_KEY', '')}"
+            )
+            
+            if is_mock:
+                # Mock Logic
+                prompt_content = ""
+                for msg in messages:
+                    if hasattr(msg, "content"):
+                        prompt_content += msg.content
+                    else:
+                        prompt_content += msg.get("content", "")
+                
+                # Check if Orchestrator (by checking system prompt or context)
+                if "Orchestrator" in prompt_content:
+                     # ... (Orchestrator logic same as before) ...
+                     # Simple state machine based on prompt content
+                     if "Observation:" not in prompt_content:
+                         # Step 1: Dispatch Analysis Agent
+                         response_text = """Thought: I see the project structure and user requirements. I should start by analyzing the code for the targeted vulnerabilities.
+Action: dispatch_agent
+Action Input: {"agent": "analysis", "task": "Scan code for vulnerabilities especially SQL injection", "context": "Focus on backend code"}"""
+                     elif "dispatch_agent" in prompt_content and "Analysis complete" not in prompt_content:
+                        pass
+
+                     if "Observation:" in prompt_content:
+                         # Step 3: Finish
+                         response_text = """Thought: The analysis agent has completed its task and reported findings. I should now summarize and finish the audit.
+Action: finish
+Action Input: {"conclusion": "Audit completed. Critical SQL Injection found.", "findings": [], "recommendations": ["Fix SQLi"]}"""
+
+                elif "漏洞分析" in prompt_content or "Analysis" in prompt_content:
+                    # Mock Logic for Analysis Agent
+                    response_text = """Thought: I have reviewed the code and identified a SQL Injection vulnerability.
+Final Answer: {
+    "findings": [
+        {
+            "vulnerability_type": "sql_injection",
+            "severity": "high",
+            "title": "SQL Injection in Login",
+            "description": "User input is directly concatenated into SQL query.",
+            "file_path": "backend/auth.py",
+            "line_start": 42,
+            "suggestion": "Use parameterized queries."
+        }
+    ],
+    "summary": "Found critical SQLi."
+}"""
+                else:
+                    # Default Mock
+                    response_text = "Analysis complete."
+
+                # Stream the response - Simplified to avoid issues
+                accumulated_text = response_text
+                
+                # Yield token
+                yield {
+                    "type": "token",
+                    "content": response_text,
+                    "accumulated": accumulated_text,
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 10, "total_tokens": 20}
+                }
+                
+                # Yield done
+                yield {
+                    "type": "done", 
+                    "content": accumulated_text,
+                    "finish_reason": "stop",
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 10, "total_tokens": 20}
+                }
+                return
+
             from .adapters.litellm_adapter import LiteLLMAdapter
             adapter = LiteLLMAdapter(self.config)
             async for chunk in adapter.stream_complete(request):

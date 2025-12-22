@@ -59,7 +59,7 @@ export function DatabaseManager() {
   const checkMode = async () => {
     try {
       // Simple check to see if we are in API mode (this endpoint should exist in API)
-      await api.getHealth();
+      await api.checkDatabaseHealth();
       setDbMode('api');
     } catch {
       setDbMode('local');
@@ -69,7 +69,7 @@ export function DatabaseManager() {
   const loadHealth = async () => {
     setHealthLoading(true);
     try {
-      const data = await api.getHealth();
+      const data = await api.checkDatabaseHealth();
       setHealth(data);
     } catch (error) {
       console.error('Failed to load health:', error);
@@ -82,7 +82,7 @@ export function DatabaseManager() {
   const loadStats = async () => {
     setStatsLoading(true);
     try {
-      const data = await api.getStats();
+      const data = await api.getDatabaseStats();
       setStats(data);
     } catch (error) {
       console.error('Failed to load stats:', error);
@@ -96,7 +96,9 @@ export function DatabaseManager() {
     setLoading(true);
     setMessage(null);
     try {
-      const blob = await api.exportData();
+      const data = await api.exportDatabase();
+      const jsonString = JSON.stringify(data, null, 2);
+      const blob = new Blob([jsonString], { type: 'application/json' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -123,10 +125,10 @@ export function DatabaseManager() {
     setLoading(true);
     setMessage(null);
     try {
-      const result = await api.importData(file);
+      const result = await api.importDatabase(file);
       setMessage({
         type: 'success',
-        text: `数据导入成功: 已导入 ${result.summary.projects} 个项目, ${result.summary.tasks} 个任务, ${result.summary.issues} 个问题, ${result.summary.analysis_records} 条分析记录`
+        text: `数据导入成功: 已导入 ${result.imported.projects} 个项目, ${result.imported.tasks} 个任务, ${result.imported.issues} 个问题, ${result.imported.analyses} 条分析记录`
       });
       toast.success('数据导入成功');
       loadHealth(); // Refresh health
@@ -150,10 +152,10 @@ export function DatabaseManager() {
     setLoading(true);
     setMessage(null);
     try {
-      const result = await api.clearData();
+      const result = await api.clearDatabase();
       setMessage({
         type: 'success',
-        text: `数据已清空: 已删除 ${result.deleted.projects} 个项目, ${result.deleted.tasks} 个任务, ${result.deleted.issues} 个问题, ${result.deleted.analysis_records} 条分析记录`
+        text: `数据已清空: 已删除 ${result.deleted.projects} 个项目, ${result.deleted.tasks} 个任务, ${result.deleted.issues} 个问题, ${result.deleted.analyses} 条分析记录`
       });
       toast.success('数据已清空');
       loadHealth();
@@ -336,8 +338,8 @@ export function DatabaseManager() {
         <div className="p-6 space-y-6">
           {message && (
             <div className={`p-4 flex items-start gap-3 rounded-lg ${message.type === 'success'
-                ? 'bg-emerald-50 border border-emerald-100'
-                : 'bg-rose-50 border border-rose-100'
+              ? 'bg-emerald-50 border border-emerald-100'
+              : 'bg-rose-50 border border-rose-100'
               }`}>
               {message.type === 'success' ? (
                 <CheckCircle2 className="h-5 w-5 text-emerald-500 mt-0.5" />

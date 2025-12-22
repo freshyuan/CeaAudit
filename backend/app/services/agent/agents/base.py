@@ -949,6 +949,8 @@ class BaseAgent(ABC):
         logger.info(f"[{self.name}] ✅ thinking_start emitted, starting LLM stream...")
         
         try:
+            print(f"DEBUG: self.llm_service type: {type(self.llm_service)}", flush=True)
+            print(f"DEBUG: self.llm_service dir: {dir(self.llm_service)}", flush=True)
             async for chunk in self.llm_service.chat_completion_stream(
                 messages=messages,
                 temperature=temperature,

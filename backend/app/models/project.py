@@ -15,7 +15,7 @@ class Project(Base):
     source_type = Column(String(20), default="repository", nullable=False)
     
     # 仓库相关字段 (仅 source_type='repository' 时使用)
-    repository_url = Column(String, nullable=True)
+    repository_url = Column(String, index=True, nullable=True)
     repository_type = Column(String, default="other")  # github, gitlab, other
     default_branch = Column(String, default="main")
     
@@ -35,6 +35,7 @@ class Project(Base):
     members = relationship("ProjectMember", back_populates="project", cascade="all, delete-orphan")
     tasks = relationship("AuditTask", back_populates="project", cascade="all, delete-orphan")
     agent_tasks = relationship("AgentTask", back_populates="project", cascade="all, delete-orphan")
+    merge_requests = relationship("MergeRequest", back_populates="project", cascade="all, delete-orphan")
 
 class ProjectMember(Base):
     __tablename__ = "project_members"

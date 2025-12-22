@@ -10,6 +10,8 @@ import AdminDashboard from "@/pages/AdminDashboard";
 import Account from "@/pages/Account";
 import AuditRules from "@/pages/AuditRules";
 import PromptManager from "@/pages/PromptManager";
+import CodeReviews from "@/pages/CodeReviews";
+import MergeRequestDetail from "@/pages/MergeRequestDetail";
 import type { ReactNode } from 'react';
 
 export interface RouteConfig {
@@ -20,6 +22,18 @@ export interface RouteConfig {
 }
 
 const routes: RouteConfig[] = [
+  {
+    name: "MR审计",
+    path: "/code-reviews",
+    element: <CodeReviews />,
+    visible: true,
+  },
+  {
+    name: "MR Detail",
+    path: "/merge-requests/:id",
+    element: <MergeRequestDetail />,
+    visible: false,
+  },
   {
     name: "Agent审计",
     path: "/",

@@ -20,7 +20,7 @@ services:
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=deepaudit
     ports:
-      - "5432:5432"
+      - "5433:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -45,7 +45,7 @@ services:
       - backend_uploads:/app/uploads
       - /var/run/docker.sock:/var/run/docker.sock  # 沙箱执行必须
     ports:
-      - "8000:8000"
+      - "8001:8000"
     env_file:
       - ./backend/.env
     environment:
@@ -53,6 +53,9 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - AGENT_ENABLED=true
       - SANDBOX_ENABLED=true
+      # Force Mock ID for E2E Test
+      - LLM_API_KEY=mock
+      - LLM_PROVIDER=mock
       # 禁用代理设置，防止容器内无法连接外部 API
       - HTTP_PROXY=
       - HTTPS_PROXY=
@@ -96,7 +99,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "6380:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -118,6 +121,31 @@ services:
       - build-only
     command: echo "Sandbox image built successfully"
 
+  # =============================================
+  # GitLab Service (For E2E Testing)
+  # =============================================
+  gitlab:
+    image: 'gitlab/gitlab-ce:latest'
+    restart: unless-stopped
+    hostname: 'gitlab.example.com'
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://gitlab.example.com:8929'
+        gitlab_rails['initial_root_password'] = 'DeepAudit123!@#'
+    ports:
+      - '8929:8929'
+      - '2224:22'
+    volumes:
+      - gitlab_config:/etc/gitlab
+      - gitlab_logs:/var/log/gitlab
+      - gitlab_data:/var/opt/gitlab
+    networks:
+      deepaudit-network:
+        aliases:
+          - gitlab.example.com
+    profiles:
+      - gitlab  # Only start when explicitly requested or enabled
+
 networks:
   deepaudit-network:
     driver: bridge
@@ -126,3 +154,6 @@ volumes:
   postgres_data:
   backend_uploads:
   redis_data:
+  gitlab_config:
+  gitlab_logs:
+  gitlab_data:

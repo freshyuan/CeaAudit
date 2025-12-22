@@ -10,6 +10,7 @@ from .agent_task import (
     AgentTaskStatus, AgentTaskPhase, AgentEventType,
     VulnerabilitySeverity, VulnerabilityType, FindingStatus
 )
+from .merge_request import MergeRequest
 
 
 
