@@ -178,6 +178,12 @@ class AgentRunner:
                 None
             )
 
+            # 🔥 自动降级：如果 API Key 为空或为默认值，强制使用 mock 提供商
+            if not embedding_api_key or "sk-your-api-key" in embedding_api_key:
+                logger.warning("No valid API Key found. Falling back to 'mock' embedding provider.")
+                await self.event_emitter.emit_warning("⚠️ 未检测到有效的 LLM API Key，RAG 系统将使用 Mock 模式运行（仅供演示）。")
+                embedding_provider = "mock"
+
             logger.info(f"RAG 配置: provider={embedding_provider}, model={embedding_model}")
             await self.event_emitter.emit_info(f"嵌入模型: {embedding_provider}/{embedding_model}")
 

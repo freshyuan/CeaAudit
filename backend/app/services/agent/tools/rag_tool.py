@@ -102,9 +102,25 @@ class RAGQueryTool(AgentTool):
             )
             
         except Exception as e:
+            error_msg = str(e)
+            if "401" in error_msg or "Unauthorized" in error_msg:
+                return ToolResult(
+                    success=False,
+                    error=f"RAG 检索失败: API 认证失败（401 Unauthorized）。\n"
+                          f"可能原因：未配置 LLM/Embedding API Key 或 Key 无效。\n"
+                          f"请在系统配置中检查 'LLM Config' 或 'Embedding Config'。\n"
+                          f"错误详情: {error_msg[:200]}",
+                )
+            elif "403" in error_msg or "Forbidden" in error_msg:
+                return ToolResult(
+                    success=False,
+                    error=f"RAG 检索失败: API 访问被拒绝（403 Forbidden）。\n"
+                          f"可能原因：API Key 权限不足。\n"
+                          f"错误详情: {error_msg[:200]}",
+                )
             return ToolResult(
                 success=False,
-                error=f"RAG 检索失败: {str(e)}",
+                error=f"RAG 检索失败: {error_msg}",
             )
 
 

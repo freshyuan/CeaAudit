@@ -678,23 +678,98 @@ class VerificationAgent(BaseAgent):
                 # Fallback to logic below (else branch)
                 final_result = None 
 
+            # 🔥 Robust Merge Logic: Match LLM findings back to Original findings
             if final_result and "findings" in final_result:
-                for f in final_result["findings"]:
-                    verified = {
-                        **f,
-                        "is_verified": f.get("verdict") == "confirmed" or (
-                            f.get("verdict") == "likely" and f.get("confidence", 0) >= 0.8
-                        ),
-                        "verified_at": datetime.now(timezone.utc).isoformat() if f.get("verdict") in ["confirmed", "likely"] else None,
-                    }
+                llm_findings = final_result["findings"]
+                logger.info(f"[{self.name}] LLM returned {len(llm_findings)} findings. Merging with {len(findings_to_verify)} originals.")
+                
+                # Create a map for quick lookup of ORIGINAL findings
+                # Key: (file_path, line_start, vulnerability_type)
+                original_map = {}
+                for f in findings_to_verify:
+                    # Normalize key
+                    f_path = str(f.get("file_path", "")).strip()
+                    f_line = int(f.get("line_start", 0))
+                    f_type = str(f.get("vulnerability_type", "")).lower().strip()
                     
-                    # 添加修复建议
-                    if not verified.get("recommendation"):
-                        verified["recommendation"] = self._get_recommendation(f.get("vulnerability_type", ""))
+                    # Try explicit ID first if available
+                    if f.get("id"):
+                        original_map[str(f["id"])] = f
                     
-                    verified_findings.append(verified)
+                    # Also map by signature for fuzzy matching
+                    sig_key = (f_path, f_line, f_type)
+                    original_map[sig_key] = f
+                    
+                    # Relaxed key (just file and line) for broader matching
+                    relaxed_key = (f_path, f_line)
+                    if relaxed_key not in original_map: # Don't overwrite exact matches
+                        original_map[relaxed_key] = f
+
+                for llm_f in llm_findings:
+                    # Try to find the original finding
+                    matched_original = None
+                    
+                    # 1. Try ID match
+                    if llm_f.get("id") and str(llm_f["id"]) in original_map:
+                        matched_original = original_map[str(llm_f["id"])]
+                    
+                    # 2. Try Signature match
+                    if not matched_original:
+                        l_path = str(llm_f.get("file_path", "")).strip()
+                        l_line = int(llm_f.get("line_start", 0))
+                        l_type = str(llm_f.get("vulnerability_type", "")).lower().strip()
+                        
+                        sig_key = (l_path, l_line, l_type)
+                        if sig_key in original_map:
+                            matched_original = original_map[sig_key]
+                            
+                    # 3. Try Relaxed match (File + Line only)
+                    if not matched_original:
+                        l_path = str(llm_f.get("file_path", "")).strip()
+                        l_line = int(llm_f.get("line_start", 0))
+                        relaxed_key = (l_path, l_line)
+                        if relaxed_key in original_map:
+                            matched_original = original_map[relaxed_key]
+
+                    # Merge Logic
+                    if matched_original:
+                        # Start with ORIGINAL data (Preserve Title, File, Context)
+                        merged = matched_original.copy()
+                        
+                        # Update with VERIFICATION data
+                        merged["verdict"] = llm_f.get("verdict", "uncertain")
+                        merged["confidence"] = llm_f.get("confidence", 0.5)
+                        merged["verification_method"] = llm_f.get("verification_method", "")
+                        merged["verification_details"] = llm_f.get("verification_details", "")
+                        merged["poc"] = llm_f.get("poc", {})
+                        merged["impact"] = llm_f.get("impact", "")
+                        
+                        # Calculate is_verified
+                        merged["is_verified"] = merged["verdict"] == "confirmed" or (
+                            merged["verdict"] == "likely" and merged["confidence"] >= 0.8
+                        )
+                        if merged["is_verified"]:
+                            merged["verified_at"] = datetime.now(timezone.utc).isoformat()
+                        
+                        # Add recommendation if missing
+                        if not merged.get("recommendation"):
+                            merged["recommendation"] = self._get_recommendation(merged.get("vulnerability_type", ""))
+                            
+                        verified_findings.append(merged)
+                    else:
+                        # New Finding found by LLM (or failed match)
+                        # Only accept if it has minimal valid data
+                        if llm_f.get("file_path") and llm_f.get("file_path") != "unknown":
+                            logger.info(f"[{self.name}] New finding discovered by Verification: {llm_f.get('title')}")
+                            # Ensure defaults
+                            llm_f["is_verified"] = llm_f.get("verdict") in ["confirmed", "likely"]
+                            verified_findings.append(llm_f)
+                        else:
+                            logger.warning(f"[{self.name}] Discarding invalid LLM finding: {llm_f}")
+
             else:
                 # 如果没有最终结果，使用原始发现
+                logger.warning(f"[{self.name}] No findings in Final Answer. Marking all as Uncertain.")
                 for f in findings_to_verify:
                     verified_findings.append({
                         **f,

@@ -75,9 +75,17 @@ RUN unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY && \
     bandit \
     safety
 
-# 安装 Gitleaks
+# 安装 Gitleaks (支持 amd64/arm64)
 RUN unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY && \
-    curl -L https://github.com/gitleaks/gitleaks/releases/download/v8.18.2/gitleaks_8.18.2_linux_x64.tar.gz -o gitleaks.tar.gz && \
+    ARCH=$(dpkg --print-architecture) && \
+    if [ "$ARCH" = "amd64" ]; then \
+        GITLEAKS_ARCH="x64"; \
+    elif [ "$ARCH" = "arm64" ]; then \
+        GITLEAKS_ARCH="arm64"; \
+    else \
+        GITLEAKS_ARCH="x64"; \
+    fi && \
+    curl -L "https://github.com/gitleaks/gitleaks/releases/download/v8.18.2/gitleaks_8.18.2_linux_${GITLEAKS_ARCH}.tar.gz" -o gitleaks.tar.gz && \
     tar -xzf gitleaks.tar.gz && \
     mv gitleaks /usr/local/bin/ && \
     rm gitleaks.tar.gz
@@ -86,9 +94,17 @@ RUN unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY && \
 RUN unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY && \
     curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh | sh -s -- -b /usr/local/bin
 
-# 安装 OSV-Scanner
+# 安装 OSV-Scanner (支持 amd64/arm64)
 RUN unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY && \
-    curl -L https://github.com/google/osv-scanner/releases/download/v1.6.2/osv-scanner_1.6.2_linux_amd64 -o /usr/local/bin/osv-scanner && \
+    ARCH=$(dpkg --print-architecture) && \
+    if [ "$ARCH" = "amd64" ]; then \
+        OSV_ARCH="amd64"; \
+    elif [ "$ARCH" = "arm64" ]; then \
+        OSV_ARCH="arm64"; \
+    else \
+        OSV_ARCH="amd64"; \
+    fi && \
+    curl -L "https://github.com/google/osv-scanner/releases/download/v1.6.2/osv-scanner_1.6.2_linux_${OSV_ARCH}" -o /usr/local/bin/osv-scanner && \
     chmod +x /usr/local/bin/osv-scanner
 
 # 创建非 root 用户

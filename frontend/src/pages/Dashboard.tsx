@@ -225,6 +225,13 @@ export default function Dashboard() {
               path_traversal: { name: '路径遍历', color: '#ea580c' },
               ssrf: { name: 'SSRF', color: '#d97706' },
               hardcoded_secret: { name: '硬编码密钥', color: '#ca8a04' },
+              deserialization: { name: '反序列化', color: '#7c3aed' },
+              // C/C++ Specific
+              buffer_overflow: { name: '缓冲区溢出', color: '#b91c1c' }, // Dark Red
+              integer_overflow: { name: '整数溢出', color: '#c2410c' }, // Orange-Red
+              memory_corruption: { name: '内存破坏', color: '#991b1b' }, // Darker Red
+              format_string: { name: '格式化字符串', color: '#a855f7' }, // Purple
+              use_after_free: { name: '释放后使用', color: '#be123c' }, // Rose
               other: { name: '其他', color: '#64748b' }
             };
 

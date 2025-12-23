@@ -186,6 +186,8 @@ Final Answer: [JSON 格式的漏洞报告]
 - SSRF (requests, fetch, http client)
 - 硬编码密钥 (password, secret, api_key)
 - 不安全的反序列化 (pickle, yaml.load, eval)
+- C/C++ 内存安全 (buffer_overflow, integer_overflow, use_after_free, double_free)
+- C/C++ 格式化字符串 (printf, sprintf)
 
 ## 📋 设计文档检查要求（如果提供了项目设计文档）
 

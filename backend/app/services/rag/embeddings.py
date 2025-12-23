@@ -45,6 +45,40 @@ class EmbeddingProvider(ABC):
         pass
 
 
+class MockEmbedding(EmbeddingProvider):
+    """
+    Mock 嵌入服务 (用于测试或无 API Key 环境)
+    返回随机向量
+    """
+    
+    def __init__(
+        self,
+        dimension: int = 1536,
+    ):
+        self._dimension = dimension
+    
+    @property
+    def dimension(self) -> int:
+        return self._dimension
+    
+    async def embed_text(self, text: str) -> EmbeddingResult:
+        import random
+        # 生成确定性的随机向量（基于文本内容）
+        random.seed(text)
+        embedding = [random.random() for _ in range(self._dimension)]
+        return EmbeddingResult(
+            embedding=embedding,
+            tokens_used=len(text) // 4,
+            model="mock-embedding"
+        )
+    
+    async def embed_texts(self, texts: List[str]) -> List[EmbeddingResult]:
+        results = []
+        for text in texts:
+            results.append(await self.embed_text(text))
+        return results
+
+
 class OpenAIEmbedding(EmbeddingProvider):
     """OpenAI 嵌入服务"""
     
@@ -600,6 +634,9 @@ class EmbeddingService:
         
         if provider == "ollama":
             return OllamaEmbedding(base_url=base_url, model=model)
+        
+        elif provider == "mock":
+            return MockEmbedding()
         
         elif provider == "azure":
             return AzureOpenAIEmbedding(api_key=api_key, base_url=base_url, model=model)
