@@ -120,6 +120,7 @@ async def handle_merge_request(payload: dict, db: AsyncSession, background_tasks
             status=AgentTaskStatus.PENDING,
             created_by=project.owner_id, # Use project owner as task creator
             branch_name=attr.get("source_branch"),
+            task_type="mr_review",
         )
         db.add(agent_task)
         await db.commit()

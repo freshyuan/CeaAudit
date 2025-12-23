@@ -1,7 +1,12 @@
 /**
  * Audit Tasks Management Page
  * Updated:
- * - Linked "New Agent Audit" to CreateAgentTaskDialog
+ * - Unified list view for all audit types (MR, Agent, Regular)
+ * - Consistent columns with Linear ID (1, 2, 3...)
+ * - MR Info first for MR tab.
+ * - Strict filtering: Agent tab excludes MR related tasks.
+ * - Consistent Details: MR details jump to Agent Audit view.
+ * - Universal Project Links.
  */
 
 import { useState, useEffect, useRef } from "react";
@@ -26,7 +31,8 @@ import {
   GitPullRequest,
   MoreHorizontal,
   Pencil,
-  GitMerge
+  GitMerge,
+  Eye
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -47,6 +53,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { api } from "@/shared/config/database";
 import { getAgentTasks, cancelAgentTask, type AgentTask } from "@/shared/api/agentTasks";
@@ -54,10 +66,27 @@ import type { AuditTask } from "@/shared/types";
 import CreateTaskDialog from "@/components/audit/CreateTaskDialog";
 import CreateAgentTaskDialog from "@/components/agent/CreateAgentTaskDialog";
 
-// Zombie task detection config
-const ZOMBIE_TIMEOUT = 180000;
-
 type TaskTab = "mr" | "agent" | "regular";
+
+interface UnifiedTask {
+  id: string; // Backend ID for actions
+  type: TaskTab;
+  project: string;
+  projectId?: string;
+  mrInfo?: {
+    iid: string;
+    title: string;
+    sourceBranch: string;
+    targetBranch: string;
+    url: string;
+  };
+  score: number | null;
+  time: string;
+  status: string;
+  detailUrl: string;
+  rawStatus: string;
+  progress?: number;
+}
 
 export default function AuditTasks() {
   const navigate = useNavigate();
@@ -135,7 +164,6 @@ export default function AuditTasks() {
         setRegularTasks(prev => prev.map(p => {
           const u = updatedData.find(t => t.id === p.id);
           if (!u) return p;
-          // Simplified zombie check
           if (u.status === 'running') {
             const curr = u.scanned_files || 0;
             const last = taskProgressRef.current.get(u.id);
@@ -186,15 +214,30 @@ export default function AuditTasks() {
   const formatDate = (d: string) => d ? new Date(d).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
   const calculateTaskProgress = (t: AuditTask) => (!t.total_files ? 0 : Math.min(Math.round((t.scanned_files / t.total_files) * 100), 100));
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string, progress?: number) => {
     switch (status) {
       case 'completed': case 'approved': case 'merged': return <Badge className="bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100">完成</Badge>;
-      case 'running': case 'processing': return <Badge className="bg-sky-50 text-sky-600 border-sky-100 hover:bg-sky-100 animate-pulse">运行中</Badge>;
+      case 'running': case 'processing': return (
+        <div className="flex flex-col gap-1 w-24">
+          <Badge className="bg-sky-50 text-sky-600 border-sky-100 hover:bg-sky-100 animate-pulse justify-center">运行中</Badge>
+          {progress !== undefined && <Progress value={progress} className="h-1 bg-sky-100" />}
+        </div>
+      );
       case 'failed': case 'rejected': case 'closed': return <Badge className="bg-rose-50 text-rose-600 border-rose-100 hover:bg-rose-100">失败/拒绝</Badge>;
       case 'cancelled': return <Badge variant="outline" className="text-slate-500 border-slate-200">已取消</Badge>;
       default: return <Badge variant="outline" className="text-slate-500 border-slate-200">等待中</Badge>;
     }
   };
+
+  const getScoreBadge = (score: number | null) => {
+    if (score === null || score === undefined) return <span className="text-slate-400">-</span>;
+    let colorClass = "bg-slate-100 text-slate-600";
+    if (score >= 80) colorClass = "bg-emerald-100 text-emerald-600";
+    else if (score >= 60) colorClass = "bg-amber-100 text-amber-600";
+    else colorClass = "bg-rose-100 text-rose-600";
+    return <span className={`px-2 py-1 rounded font-bold text-sm ${colorClass}`}>{score.toFixed(1)}</span>;
+  };
+
   const getMrRiskBadge = (score: number) => {
     const s = score || 0;
     let colorClass = "bg-slate-100 text-slate-600";
@@ -203,13 +246,70 @@ export default function AuditTasks() {
     else colorClass = "bg-emerald-100 text-emerald-600";
     return <span className={`px-2 py-1 rounded font-bold text-sm ${colorClass}`}>{s.toFixed(1)}</span>;
   };
-  const getLanguageIcon = (lang: string) => {
-    const l = lang?.toLowerCase() || '';
-    if (l.includes('java')) return <span className="flex items-center gap-2 font-medium text-slate-700">☕ Java</span>;
-    if (l.includes('python')) return <span className="flex items-center gap-2 font-medium text-slate-700">🐍 Python</span>;
-    if (l.includes('go')) return <span className="flex items-center gap-2 font-medium text-slate-700">🔵 Go</span>;
-    return <span>{lang || 'Unknown'}</span>;
-  };
+
+  // --- Normalization ---
+  // 1. Regular
+  const normalizeRegularTask = (t: AuditTask): UnifiedTask => ({
+    id: t.id,
+    type: 'regular',
+    project: t.project?.name || '未知项目',
+    projectId: t.project?.id,
+    score: t.quality_score || null,
+    // Note: Quality Score 0-100.
+    time: t.created_at,
+    status: t.status,
+    rawStatus: t.status,
+    detailUrl: `/tasks/${t.id}`,
+    progress: t.status === 'running' ? calculateTaskProgress(t) : undefined
+  });
+
+  // 2. Agent
+  const normalizeAgentTask = (t: AgentTask): UnifiedTask => ({
+    id: t.id,
+    type: 'agent',
+    project: t.name || 'Agent Audit',
+    // Note: AgentTask might not have projectId directly if not linked. 
+    // We try to find it if available, or leave it. 
+    // Usually Agent Tasks are Project-bound? No, they can be ad-hoc.
+    // But if we have it we use it. Looking at API, AgentTask might have project_id.
+    projectId: (t as any).project_id,
+    score: t.security_score || null,
+    time: t.created_at,
+    status: t.status,
+    rawStatus: t.status,
+    detailUrl: `/agent-audit/${t.id}`,
+    progress: t.status === 'running' ? t.progress_percentage : undefined
+  });
+
+  // 3. MR - Updated to match Agent Task "exactly"
+  const normalizeMrTask = (mr: any): UnifiedTask => ({
+    id: mr.id,
+    type: 'mr',
+    project: mr.project,
+    projectId: mr.project_id,
+    mrInfo: {
+      iid: mr.iid,
+      title: mr.title,
+      sourceBranch: mr.source_branch,
+      targetBranch: mr.target_branch,
+      url: `/merge-requests/${mr.id}`
+    },
+    // Use security_score (0-100) if available, otherwise fallback or null.
+    // User wants "Exactly" like Agent, so we prefer the Agent Score.
+    score: mr.security_score !== undefined ? mr.security_score : null,
+    time: mr.updated_at,
+    // Use agent_status if available for better resolution (progress etc)
+    status: mr.agent_status || (
+      mr.audit_status === 'processing' ? 'running' : (
+        mr.audit_status === 'completed' ? 'completed' :
+          (mr.audit_status === 'failed' ? 'failed' : mr.status)
+      )
+    ),
+    rawStatus: mr.agent_status || mr.audit_status || mr.status,
+    detailUrl: mr.latest_task_id ? `/agent-audit/${mr.latest_task_id}` : `/merge-requests/${mr.id}`,
+    // Use agent progress
+    progress: mr.progress_percentage
+  });
 
 
   // --- Filtering ---
@@ -217,202 +317,303 @@ export default function AuditTasks() {
     const matchS = (t.project?.name || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchSt = statusFilter === 'all' || t.status === statusFilter;
     return matchS && matchSt;
-  });
+  }).map(normalizeRegularTask);
+
   const filteredAgent = agentTasks.filter(t => {
+    const isMrRelated = (
+      t.task_type === 'mr_review' ||
+      (t.name || '').startsWith('Merge Request') ||
+      (t.name || '').startsWith('MR #') ||
+      (t.name || '').includes('MR!')
+    );
+    if (isMrRelated) return false;
+
     const matchS = (t.name || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchSt = statusFilter === 'all' || t.status === statusFilter;
     return matchS && matchSt;
-  });
+  }).map(normalizeAgentTask);
+
   const filteredMr = mrReviews.filter(t => {
     const matchS = (t.title || '').toLowerCase().includes(searchTerm.toLowerCase()) || (t.project || '').toLowerCase().includes(searchTerm.toLowerCase());
-    // Map MR status loosely
-    let st = t.status; // opened, closed, merged
-    if (statusFilter === 'running' && (t.audit_status === 'processing')) return true;
-    if (statusFilter === 'completed' && (t.audit_status === 'completed')) return true;
-    if (statusFilter === 'failed' && (t.audit_status === 'failed')) return true;
-    // For simple MR status
-    if (statusFilter === 'completed' && (st === 'merged' || st === 'approved')) return true;
-    if (statusFilter === 'failed' && (st === 'rejected' || st === 'closed')) return true;
+    // Filter on agent status if available, else MR status
+    const effectiveStatus = t.agent_status || t.audit_status;
+
+    if (statusFilter === 'running' && (effectiveStatus === 'running' || effectiveStatus === 'processing')) return true;
+    if (statusFilter === 'completed' && (effectiveStatus === 'completed' || effectiveStatus === 'merged')) return true;
+    if (statusFilter === 'failed' && (effectiveStatus === 'failed' || effectiveStatus === 'rejected')) return true;
     if (statusFilter === 'all') return true;
     return false;
-  });
+  }).map(normalizeMrTask);
+
+  // Get current list based on tab
+  const getCurrentList = (): UnifiedTask[] => {
+    if (activeTab === 'mr') return filteredMr;
+    if (activeTab === 'agent') return filteredAgent;
+    return filteredRegular;
+  };
+  const currentList = getCurrentList();
+  const currentLoading = activeTab === 'mr' ? mrLoading : (activeTab === 'agent' ? agentLoading : regularLoading);
 
 
   // --- Stats ---
+  // We use current filtered stats for the top cards to be context-aware, or distinct totals if preferred.
+  // Let's use totals of the *Filtered* lists per tab to be accurate to "what's available in this view".
+  // Actually, standard is usually "System Status". Let's stick to per-tab totals.
   const getCurrentStats = () => {
     if (activeTab === 'regular') return {
-      total: regularTasks.length,
-      completed: regularTasks.filter(t => t.status === 'completed').length,
-      running: regularTasks.filter(t => t.status === 'running').length,
-      failed: regularTasks.filter(t => t.status === 'failed').length,
+      total: filteredRegular.length,
+      completed: filteredRegular.filter(t => t.status === 'completed').length,
+      running: filteredRegular.filter(t => t.status === 'running').length,
+      failed: filteredRegular.filter(t => t.status === 'failed').length,
     };
     if (activeTab === 'agent') return {
-      total: agentTasks.length,
-      completed: agentTasks.filter(t => t.status === 'completed').length,
-      running: agentTasks.filter(t => t.status === 'running').length,
-      failed: agentTasks.filter(t => t.status === 'failed').length,
+      total: filteredAgent.length,
+      completed: filteredAgent.filter(t => t.status === 'completed').length,
+      running: filteredAgent.filter(t => t.status === 'running').length,
+      failed: filteredAgent.filter(t => t.status === 'failed').length,
     };
-    // MR Stats
+    // MR Stats consistent with Agent logic
     return {
-      total: mrReviews.length,
-      completed: mrReviews.filter(t => t.audit_status === 'completed').length,
-      running: mrReviews.filter(t => t.audit_status === 'processing').length,
-      failed: mrReviews.filter(t => t.audit_status === 'failed' || t.risk_score >= 7).length, // Treat high risk as "attention needed"
+      total: filteredMr.length,
+      completed: filteredMr.filter(t => t.status === 'completed').length,
+      running: filteredMr.filter(t => t.status === 'running').length,
+      failed: filteredMr.filter(t => t.status === 'failed').length,
     };
   };
   const stats = getCurrentStats();
 
   return (
     <div className="space-y-6 p-6 min-h-screen font-sans relative">
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 relative z-10">
-        <div className="cloud-card p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase">总任务数</p>
-              <p className="text-2xl font-bold text-slate-900 mt-1">{stats.total}</p>
+      <TooltipProvider>
+        {/* Stats Cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 relative z-10">
+          <div className="cloud-card p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 uppercase">总任务数</p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">{stats.total}</p>
+              </div>
+              <div className="p-2 bg-blue-50 rounded-lg"><ListTodo className="w-6 h-6 text-primary" /></div>
             </div>
-            <div className="p-2 bg-blue-50 rounded-lg"><ListTodo className="w-6 h-6 text-primary" /></div>
+          </div>
+          <div className="cloud-card p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 uppercase">进行中</p>
+                <p className="text-2xl font-bold text-sky-600 mt-1">{stats.running}</p>
+              </div>
+              <div className="p-2 bg-sky-50 rounded-lg"><Zap className="w-6 h-6 text-sky-500" /></div>
+            </div>
+          </div>
+          <div className="cloud-card p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 uppercase">已完成</p>
+                <p className="text-2xl font-bold text-emerald-600 mt-1">{stats.completed}</p>
+              </div>
+              <div className="p-2 bg-emerald-50 rounded-lg"><CheckCircle2 className="w-6 h-6 text-emerald-500" /></div>
+            </div>
+          </div>
+          <div className="cloud-card p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 uppercase">失败</p>
+                <p className="text-2xl font-bold text-rose-600 mt-1">{stats.failed}</p>
+              </div>
+              <div className="p-2 bg-rose-50 rounded-lg"><AlertTriangle className="w-6 h-6 text-rose-500" /></div>
+            </div>
           </div>
         </div>
-        <div className="cloud-card p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase">进行中</p>
-              <p className="text-2xl font-bold text-sky-600 mt-1">{stats.running}</p>
-            </div>
-            <div className="p-2 bg-sky-50 rounded-lg"><Zap className="w-6 h-6 text-sky-500" /></div>
-          </div>
-        </div>
-        <div className="cloud-card p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase">已完成</p>
-              <p className="text-2xl font-bold text-emerald-600 mt-1">{stats.completed}</p>
-            </div>
-            <div className="p-2 bg-emerald-50 rounded-lg"><CheckCircle2 className="w-6 h-6 text-emerald-500" /></div>
-          </div>
-        </div>
-        <div className="cloud-card p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase">{activeTab === 'mr' ? '高风险' : '失败'}</p>
-              <p className="text-2xl font-bold text-rose-600 mt-1">{stats.failed}</p>
-            </div>
-            <div className="p-2 bg-rose-50 rounded-lg"><AlertTriangle className="w-6 h-6 text-rose-500" /></div>
-          </div>
-        </div>
-      </div>
 
-      {/* Action Bar & Tabs */}
-      <div className="cloud-card p-0 relative z-10">
-        <div className="px-6 py-4 border-b border-slate-100 flex flex-col md:flex-row items-center justify-between gap-4 bg-slate-50/50">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Terminal className="w-5 h-5 text-primary" />
-              <h3 className="font-bold text-slate-800 whitespace-nowrap">审计任务管理</h3>
-            </div>
-            <div className="h-6 w-px bg-slate-200 mx-2 hidden md:block"></div>
+        {/* Action Bar & Tabs */}
+        <div className="cloud-card p-0 relative z-10">
+          <div className="px-6 py-4 border-b border-slate-100 flex flex-col md:flex-row items-center justify-between gap-4 bg-slate-50/50">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Terminal className="w-5 h-5 text-primary" />
+                <h3 className="font-bold text-slate-800 whitespace-nowrap">审计任务管理</h3>
+              </div>
+              <div className="h-6 w-px bg-slate-200 mx-2 hidden md:block"></div>
 
-            {/* Tab Switcher */}
-            <div className="flex bg-slate-200/50 p-1 rounded-lg">
-              <button onClick={() => setActiveTab('mr')} className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${activeTab === 'mr' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-                MR 审计
-              </button>
-              <button onClick={() => setActiveTab('agent')} className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${activeTab === 'agent' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-                全量审计 (Agent)
-              </button>
-              <button onClick={() => setActiveTab('regular')} className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${activeTab === 'regular' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-                快速扫描
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <div className="relative flex-1 md:w-56">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <Input placeholder="搜索任务..." className="pl-9 h-9 bg-white" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              {/* Tab Switcher */}
+              <div className="flex bg-slate-200/50 p-1 rounded-lg">
+                <button onClick={() => setActiveTab('mr')} className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${activeTab === 'mr' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+                  MR 审计
+                </button>
+                <button onClick={() => setActiveTab('agent')} className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${activeTab === 'agent' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+                  全量审计 (Agent)
+                </button>
+                <button onClick={() => setActiveTab('regular')} className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${activeTab === 'regular' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+                  快速扫描
+                </button>
+              </div>
             </div>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9 bg-white">
-                  <Filter className="w-4 h-4 mr-2" />
-                  {statusFilter === 'all' ? '全部状态' : statusFilter}
+            <div className="flex items-center gap-2 w-full md:w-auto">
+              <div className="relative flex-1 md:w-56">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input placeholder="搜索任务..." className="pl-9 h-9 bg-white" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              </div>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-9 bg-white">
+                    <Filter className="w-4 h-4 mr-2" />
+                    {statusFilter === 'all' ? '全部状态' : statusFilter}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setStatusFilter('all')}>全部状态</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setStatusFilter('running')}>运行中</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setStatusFilter('completed')}>已完成</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setStatusFilter('failed')}>失败</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              {/* New Buttons */}
+              {activeTab === 'mr' && (
+                <Button className="bg-primary hover:bg-primary/90 h-9 shadow-sm" onClick={() => toast.info("扫描MR")}>
+                  <GitPullRequest className="w-4 h-4 mr-2" /> 新 MR 扫描
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setStatusFilter('all')}>全部状态</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setStatusFilter('running')}>运行中</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setStatusFilter('completed')}>已完成</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setStatusFilter('failed')}>失败</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* New Buttons */}
-            {activeTab === 'mr' && (
-              <Button className="bg-primary hover:bg-primary/90 h-9 shadow-sm" onClick={() => toast.info("扫描MR")}>
-                <GitPullRequest className="w-4 h-4 mr-2" /> 新 MR 扫描
-              </Button>
-            )}
-            {activeTab === 'agent' && (
-              <Button className="bg-primary hover:bg-primary/90 h-9 shadow-sm" onClick={() => setShowAgentCreateDialog(true)}>
-                <Bot className="w-4 h-4 mr-2" /> 新 Agent 审计
-              </Button>
-            )}
-            {activeTab === 'regular' && (
-              <Button className="bg-primary hover:bg-primary/90 h-9 shadow-sm" onClick={() => setShowCreateDialog(true)}>
-                <Plus className="w-4 h-4 mr-2" /> 新快速扫描
-              </Button>
-            )}
+              )}
+              {activeTab === 'agent' && (
+                <Button className="bg-primary hover:bg-primary/90 h-9 shadow-sm" onClick={() => setShowAgentCreateDialog(true)}>
+                  <Bot className="w-4 h-4 mr-2" /> 新 Agent 审计
+                </Button>
+              )}
+              {activeTab === 'regular' && (
+                <Button className="bg-primary hover:bg-primary/90 h-9 shadow-sm" onClick={() => setShowCreateDialog(true)}>
+                  <Plus className="w-4 h-4 mr-2" /> 新快速扫描
+                </Button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* --- CONTENT --- */}
-      <div className="space-y-4 relative z-10">
-
-        {/* MR Reviews Tab */}
-        {activeTab === 'mr' && (
+        {/* --- CONTENT: Unified Table --- */}
+        <div className="space-y-4 relative z-10">
           <div className="cloud-card p-0 overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow className="bg-slate-50/40 hover:bg-slate-50/50">
-                  <TableHead className="font-semibold text-slate-900 w-[240px]">MR Info</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Project</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Lang</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Risk</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Status</TableHead>
-                  <TableHead className="font-semibold text-slate-900">Updated</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead className="font-semibold text-slate-900 w-[60px] pl-4">#</TableHead>
+                  {/* Conditional Column Ordering */}
+                  {activeTab === 'mr' ? (
+                    <>
+                      <TableHead className="font-semibold text-slate-900 w-[240px]">MR 信息</TableHead>
+                      <TableHead className="font-semibold text-slate-900">项目</TableHead>
+                    </>
+                  ) : (
+                    <>
+                      <TableHead className="font-semibold text-slate-900">项目</TableHead>
+                    </>
+                  )}
+
+                  <TableHead className="font-semibold text-slate-900 text-center w-[100px]">评分</TableHead>
+                  <TableHead className="font-semibold text-slate-900 w-[180px]">时间</TableHead>
+                  <TableHead className="font-semibold text-slate-900 w-[120px]">状态</TableHead>
+                  <TableHead className="text-right w-[100px] pr-4">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {mrLoading ? (
+                {currentLoading ? (
                   <TableRow><TableCell colSpan={7} className="text-center py-8">Loading...</TableCell></TableRow>
-                ) : filteredMr.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} className="text-center py-8 text-slate-500">暂无 MR 任务</TableCell></TableRow>
+                ) : currentList.length === 0 ? (
+                  <TableRow><TableCell colSpan={7} className="text-center py-8 text-slate-500">暂无任务数据</TableCell></TableRow>
                 ) : (
-                  filteredMr.map(mr => (
-                    <TableRow key={mr.id} className="hover:bg-slate-50/50">
+                  currentList.map((task, index) => (
+                    <TableRow key={task.id} className="hover:bg-slate-50/50">
+                      <TableCell className="font-mono text-sm text-slate-500 pl-4 w-[60px]">
+                        {/* USER REQUEST: Linear ID from 1 */}
+                        <span>{index + 1}</span>
+                      </TableCell>
+
+                      {activeTab === 'mr' ? (
+                        <>
+                          <TableCell className="w-[240px]">
+                            {task.mrInfo ? (
+                              <div className="flex flex-col">
+                                <Link to={task.mrInfo.url} className="text-blue-600 font-bold hover:underline truncate">
+                                  !{task.mrInfo.iid} {task.mrInfo.title}
+                                </Link>
+                                <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
+                                  <span className="bg-slate-100 px-1 rounded flex items-center gap-1"><GitMerge className="w-3 h-3" /> {task.mrInfo.sourceBranch}</span>
+                                  <span className="text-slate-300">→</span>
+                                  <span className="bg-slate-100 px-1 rounded">{task.mrInfo.targetBranch}</span>
+                                </div>
+                              </div>
+                            ) : <span className="text-slate-400">-</span>}
+                          </TableCell>
+                          <TableCell>
+                            {/* USER REQUEST: Universal Project Link */}
+                            {task.projectId ? (
+                              <Link to={`/projects/${task.projectId}`} className="font-bold text-slate-800 hover:text-primary transition-colors">
+                                {task.project}
+                              </Link>
+                            ) : <span className="font-bold text-slate-800">{task.project}</span>}
+                          </TableCell>
+                        </>
+                      ) : (
+                        <>
+                          <TableCell>
+                            {/* USER REQUEST: Universal Project Link */}
+                            {task.projectId ? (
+                              <Link to={`/projects/${task.projectId}`} className="font-bold text-slate-800 hover:text-primary transition-colors">
+                                {task.project}
+                              </Link>
+                            ) : <span className="font-bold text-slate-800">{task.project}</span>}
+                            {/* Agent Name Subtitle if not MR info */}
+                            {task.type === 'agent' && <div className="text-xs text-slate-400 mt-1">{task.project === 'Agent Audit' ? 'Full Scan' : ''}</div>}
+                          </TableCell>
+                        </>
+                      )}
+
+                      <TableCell className="text-center">
+                        {getScoreBadge(task.score)}
+                      </TableCell>
+
                       <TableCell>
-                        <div className="flex flex-col">
-                          <Link to={`/merge-requests/${mr.id}`} className="text-blue-600 font-bold hover:underline">!{mr.iid} {mr.title}</Link>
-                          <span className="text-xs text-slate-500">{mr.source_branch} → {mr.target_branch}</span>
+                        <div className="flex flex-col text-sm text-slate-600">
+                          <span className="font-mono">{formatDate(task.time)}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-slate-700 font-medium">{mr.project}</TableCell>
-                      <TableCell>{getLanguageIcon(mr.language)}</TableCell>
-                      <TableCell>{getMrRiskBadge(mr.risk_score)}</TableCell>
+
                       <TableCell>
-                        <div className="flex flex-col gap-1">
-                          {getStatusBadge(mr.status)}
-                          {mr.audit_status === 'processing' && <span className="text-[10px] text-sky-500 animate-pulse">AI 正在审计...</span>}
-                        </div>
+                        {getStatusBadge(task.status, task.progress)}
                       </TableCell>
-                      <TableCell className="text-xs text-slate-500 font-mono">{formatDate(mr.updated_at)}</TableCell>
-                      <TableCell className="text-right">
-                        <Link to={`/merge-requests/${mr.id}`}><Button size="sm" variant="ghost">Details</Button></Link>
+
+                      <TableCell className="text-right pr-4">
+                        <div className="flex items-center justify-end gap-1">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Link to={task.detailUrl}>
+                                <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-500 hover:text-primary hover:bg-primary/10">
+                                  <Eye className="w-4 h-4" />
+                                </Button>
+                              </Link>
+                            </TooltipTrigger>
+                            <TooltipContent>查看详情</TooltipContent>
+                          </Tooltip>
+
+                          {/* Cancel Button Conditional */}
+                          {(task.rawStatus === 'running' || task.rawStatus === 'pending') && (
+                            task.type !== 'mr' && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-8 w-8 text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                    onClick={() => task.type === 'agent' ? handleCancelAgentTask(task.id) : handleCancelTask(task.id)}
+                                  >
+                                    <XCircle className="w-4 h-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>取消任务</TooltipContent>
+                              </Tooltip>
+                            )
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))
@@ -420,86 +621,8 @@ export default function AuditTasks() {
               </TableBody>
             </Table>
           </div>
-        )}
-
-        {/* Agent Tasks Tab */}
-        {activeTab === 'agent' && (
-          <div className="grid gap-4">
-            {filteredAgent.length > 0 ? filteredAgent.map(task => (
-              <div key={task.id} className="cloud-card p-6 flex flex-col md:flex-row gap-6 hover:shadow-md transition-shadow">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary"><Bot className="w-5 h-5" /></div>
-                    <div>
-                      <h3 className="font-bold text-lg text-slate-800">{task.name || 'Agent Audit'}</h3>
-                      <div className="text-xs text-slate-500 flex gap-2">
-                        <span>{formatDate(task.created_at)}</span>
-                        <span>•</span>
-                        <span>{task.task_type}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-4 gap-4 mt-4">
-                    <div className="bg-slate-50 p-2 rounded text-center"><div className="font-bold text-slate-700">{task.total_files}</div><div className="text-[10px] uppercase text-slate-400">Files</div></div>
-                    <div className="bg-slate-50 p-2 rounded text-center"><div className="font-bold text-amber-500">{task.findings_count}</div><div className="text-[10px] uppercase text-slate-400">Issues</div></div>
-                    <div className="bg-slate-50 p-2 rounded text-center"><div className="font-bold text-primary">{task.security_score?.toFixed(1) || '-'}</div><div className="text-[10px] uppercase text-slate-400">Score</div></div>
-                    <div className="bg-slate-50 p-2 rounded text-center"><div className="font-bold text-sky-500">{task.tool_calls_count || 0}</div><div className="text-[10px] uppercase text-slate-400">Tools</div></div>
-                  </div>
-                </div>
-                <div className="w-full md:w-48 flex flex-col justify-center items-end gap-2 border-l border-slate-100 pl-6">
-                  {getStatusBadge(task.status)}
-                  {task.status === 'running' && <Progress value={task.progress_percentage || 0} className="w-full h-2 mt-2" />}
-                  <div className="flex gap-2 mt-2">
-                    <Link to={`/agent-audit/${task.id}`}><Button size="sm" variant="outline">详情</Button></Link>
-                    {(task.status === 'running' || task.status === 'pending') && (
-                      <Button size="sm" variant="ghost" className="text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => handleCancelAgentTask(task.id)}>取消</Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )) : (<div className="cloud-card p-12 text-center text-slate-500">暂无 Agent 任务</div>)}
-          </div>
-        )}
-
-        {/* Regular Tasks Tab */}
-        {activeTab === 'regular' && (
-          <div className="grid gap-4">
-            {filteredRegular.length > 0 ? filteredRegular.map(task => (
-              <div key={task.id} className="cloud-card p-6 flex flex-col md:flex-row gap-6 hover:shadow-md transition-shadow">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="w-10 h-10 rounded-lg bg-sky-50 flex items-center justify-center text-sky-500"><Zap className="w-5 h-5" /></div>
-                    <div>
-                      <h3 className="font-bold text-lg text-slate-800">{task.project?.name || 'Scan Task'}</h3>
-                      <div className="text-xs text-slate-500 flex gap-2">
-                        <span>{formatDate(task.created_at)}</span>
-                        <span>•</span>
-                        <span>{task.task_type}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-4 gap-4 mt-4">
-                    <div className="bg-slate-50 p-2 rounded text-center"><div className="font-bold text-slate-700">{task.total_files}</div><div className="text-[10px] uppercase text-slate-400">Files</div></div>
-                    <div className="bg-slate-50 p-2 rounded text-center"><div className="font-bold text-slate-700">{task.total_lines?.toLocaleString()}</div><div className="text-[10px] uppercase text-slate-400">Lines</div></div>
-                    <div className="bg-slate-50 p-2 rounded text-center"><div className="font-bold text-amber-500">{task.issues_count}</div><div className="text-[10px] uppercase text-slate-400">Issues</div></div>
-                    <div className="bg-slate-50 p-2 rounded text-center"><div className="font-bold text-primary">{task.quality_score?.toFixed(1) || '-'}</div><div className="text-[10px] uppercase text-slate-400">Quality</div></div>
-                  </div>
-                </div>
-                <div className="w-full md:w-48 flex flex-col justify-center items-end gap-2 border-l border-slate-100 pl-6">
-                  {getStatusBadge(task.status)}
-                  {task.status === 'running' && <Progress value={calculateTaskProgress(task)} className="w-full h-2 mt-2" />}
-                  <div className="flex gap-2 mt-2">
-                    <Link to={`/tasks/${task.id}`}><Button size="sm" variant="outline">详情</Button></Link>
-                    {(task.status === 'running' || task.status === 'pending') && (
-                      <Button size="sm" variant="ghost" className="text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => handleCancelTask(task.id)}>取消</Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )) : (<div className="cloud-card p-12 text-center text-slate-500">暂无扫描任务</div>)}
-          </div>
-        )}
-      </div>
+        </div>
+      </TooltipProvider>
 
       <CreateTaskDialog
         open={showCreateDialog}

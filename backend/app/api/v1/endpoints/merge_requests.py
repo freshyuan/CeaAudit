@@ -21,7 +21,7 @@ async def read_merge_requests(
     """
     result = await db.execute(
         select(MergeRequest)
-        .options(selectinload(MergeRequest.project))
+        .options(selectinload(MergeRequest.project), selectinload(MergeRequest.latest_task))
         .order_by(desc(MergeRequest.updated_at))
         .offset(skip)
         .limit(limit)
@@ -42,19 +42,34 @@ async def read_merge_requests(
                     language = langs[0]
             except Exception:
                 pass
-        # Parse findings summary if needed
         
+        # Get Agent Task Details if available
+        agent_score = None
+        agent_status = None
+        agent_progress = 0
+        latest_task_id = mr.latest_task_id
+        
+        if mr.latest_task:
+            agent_score = mr.latest_task.security_score
+            agent_status = mr.latest_task.status
+            agent_progress = mr.latest_task.progress_percentage
+
         response.append({
             "id": mr.id,
             "iid": mr.mr_iid,
             "project": project_name,
+            "project_id": mr.project_id,
             "title": mr.title,
             "source_branch": mr.source_branch,
             "target_branch": mr.target_branch,
             "language": language, 
-            "risk_score": mr.risk_score,
+            "risk_score": mr.risk_score, # Keep specific MR risk score
+            "security_score": agent_score, # Agent security score (0-100)
             "status": mr.state, # open, closed, merged
             "audit_status": mr.audit_status,
+            "agent_status": agent_status, # running, completed, etc. from AgentTask
+            "progress_percentage": agent_progress,
+            "latest_task_id": latest_task_id,
             "author": mr.author_name,
             "created_at": mr.created_at,
             "updated_at": mr.updated_at
