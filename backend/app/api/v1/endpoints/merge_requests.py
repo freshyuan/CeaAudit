@@ -54,11 +54,35 @@ async def read_merge_requests(
             agent_status = mr.latest_task.status
             agent_progress = mr.latest_task.progress_percentage
 
+        # Calculate Web URL
+        web_url = mr.web_url # Prefer stored precise URL
+        
+        if not web_url and mr.project and mr.project.repository_url:
+            repo_url = mr.project.repository_url.lower().rstrip('/').rstrip('.git')
+            # Handle both HTTP and SSH (simple normalization)
+            if repo_url.startswith('git@'):
+                repo_url = repo_url.replace(':', '/').replace('git@', 'https://')
+            
+            repo_type = (mr.project.repository_type or "other").lower()
+            
+            # Auto-detect type if generic
+            if repo_type not in ["gitlab", "github"]:
+                if "github.com" in repo_url:
+                    repo_type = "github"
+                elif "gitlab" in repo_url: # Matches gitlab.com or internal gitlab
+                    repo_type = "gitlab"
+            
+            if repo_type == "gitlab":
+                web_url = f"{repo_url}/-/merge_requests/{mr.mr_iid}"
+            elif repo_type == "github":
+                web_url = f"{repo_url}/pull/{mr.mr_iid}"
+
         response.append({
             "id": mr.id,
             "iid": mr.mr_iid,
             "project": project_name,
             "project_id": mr.project_id,
+            "web_url": web_url, # External Link
             "title": mr.title,
             "source_branch": mr.source_branch,
             "target_branch": mr.target_branch,
@@ -113,11 +137,34 @@ async def read_merge_request_detail(
         findings_stats["total"] = mr.latest_task.findings_count
         # We could also fetch findings list here if needed, but maybe better in a separate endpoint or field
     
+    # Calculate Web URL
+    web_url = mr.web_url # Prefer stored precise URL
+    
+    if not web_url and mr.project and mr.project.repository_url:
+        repo_url = mr.project.repository_url.lower().rstrip('/').rstrip('.git')
+        if repo_url.startswith('git@'):
+            repo_url = repo_url.replace(':', '/').replace('git@', 'https://')
+        
+        repo_type = (mr.project.repository_type or "other").lower()
+        
+        # Auto-detect type if generic
+        if repo_type not in ["gitlab", "github"]:
+            if "github.com" in repo_url:
+                repo_type = "github"
+            elif "gitlab" in repo_url: # Matches gitlab.com or internal gitlab
+                repo_type = "gitlab"
+        
+        if repo_type == "gitlab":
+            web_url = f"{repo_url}/-/merge_requests/{mr.mr_iid}"
+        elif repo_type == "github":
+            web_url = f"{repo_url}/pull/{mr.mr_iid}"
+
     return {
         "id": mr.id,
         "iid": mr.mr_iid,
         "project": project_name,
         "project_id": mr.project_id,
+        "web_url": web_url, # External Link
         "title": mr.title,
         "source_branch": mr.source_branch,
         "target_branch": mr.target_branch,

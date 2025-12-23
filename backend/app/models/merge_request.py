@@ -13,6 +13,9 @@ class MergeRequest(Base):
     # GitLab/GitHub MR ID (e.g., 324)
     mr_iid = Column(Integer, nullable=False)
     
+    # Precise Web URL from webhook
+    web_url = Column(String, nullable=True)
+    
     title = Column(String, nullable=True)
     source_branch = Column(String, nullable=True)
     target_branch = Column(String, nullable=True)

@@ -32,7 +32,8 @@ import {
   MoreHorizontal,
   Pencil,
   GitMerge,
-  Eye
+  Eye,
+  ExternalLink
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -78,7 +79,10 @@ interface UnifiedTask {
     title: string;
     sourceBranch: string;
     targetBranch: string;
+    sourceBranch: string;
+    targetBranch: string;
     url: string;
+    webUrl?: string; // External Link
   };
   score: number | null;
   time: string;
@@ -292,7 +296,8 @@ export default function AuditTasks() {
       title: mr.title,
       sourceBranch: mr.source_branch,
       targetBranch: mr.target_branch,
-      url: `/merge-requests/${mr.id}`
+      url: `/merge-requests/${mr.id}`,
+      webUrl: mr.web_url,
     },
     // Use security_score (0-100) if available, otherwise fallback or null.
     // User wants "Exactly" like Agent, so we prefer the Agent Score.
@@ -533,9 +538,16 @@ export default function AuditTasks() {
                           <TableCell className="w-[240px]">
                             {task.mrInfo ? (
                               <div className="flex flex-col">
-                                <Link to={task.mrInfo.url} className="text-blue-600 font-bold hover:underline truncate">
-                                  !{task.mrInfo.iid} {task.mrInfo.title}
-                                </Link>
+                                {task.mrInfo.webUrl ? (
+                                  <a href={task.mrInfo.webUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 font-bold hover:underline truncate flex items-center gap-1">
+                                    !{task.mrInfo.iid} {task.mrInfo.title}
+                                    <ExternalLink className="w-3 h-3 text-slate-400" />
+                                  </a>
+                                ) : (
+                                  <Link to={task.mrInfo.url} className="text-blue-600 font-bold hover:underline truncate">
+                                    !{task.mrInfo.iid} {task.mrInfo.title}
+                                  </Link>
+                                )}
                                 <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
                                   <span className="bg-slate-100 px-1 rounded flex items-center gap-1"><GitMerge className="w-3 h-3" /> {task.mrInfo.sourceBranch}</span>
                                   <span className="text-slate-300">→</span>

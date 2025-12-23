@@ -96,12 +96,15 @@ async def handle_merge_request(payload: dict, db: AsyncSession, background_tasks
             target_branch=attr.get("target_branch"),
             author_name=payload.get("user", {}).get("name"),
             state=state,
-            audit_status="pending"
+            audit_status="pending",
+            web_url=attr.get("url") # Precise URL from webhook
         )
         db.add(mr)
     else:
         mr.title = attr.get("title")
         mr.state = state
+        if attr.get("url"):
+            mr.web_url = attr.get("url")
         mr.updated_at = func.now()
         mr.audit_status = "pending" # Reset audit status
 

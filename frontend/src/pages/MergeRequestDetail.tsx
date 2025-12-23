@@ -5,7 +5,8 @@ import {
     GitPullRequest,
     ShieldAlert,
     Clock,
-    User
+    User,
+    ExternalLink
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,7 +63,14 @@ export default function MergeRequestDetail() {
                 </Link>
                 <div>
                     <h1 className="text-xl font-bold flex items-center gap-2">
-                        MR !{mr.iid}: {mr.title}
+                        {mr.web_url ? (
+                            <a href={mr.web_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:underline hover:text-blue-600 transition-colors">
+                                MR !{mr.iid}: {mr.title}
+                                <ExternalLink className="w-4 h-4 text-slate-400" />
+                            </a>
+                        ) : (
+                            <span>MR !{mr.iid}: {mr.title}</span>
+                        )}
                         {getAuditStatusBadge(mr.audit_status)}
                     </h1>
                     <div className="text-sm text-slate-500 flex items-center gap-3 mt-1">
