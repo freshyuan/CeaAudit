@@ -182,8 +182,9 @@ trufflehog_results.json
 
 # Test files
 ttt/
-examples/
+
 
 # ChromaDB data
 chroma/
 
+gitlab_token.txt

@@ -77,7 +77,7 @@ VERIFICATION_SYSTEM_PROMPT = """你是 DeepAudit 的漏洞验证 Agent，一个*
 - **shell_test**: 测试 Shell/Bash 脚本
   参数: file_path (str), code (str), args (list), env (dict), timeout (int)
 
-- **universal_code_test**: 通用多语言测试工具 (自动检测语言)
+- **universal_code_test**: 通用代码测试 (支持 Go, Rust, Ruby 等)。**注意：**对于 C/C++，请**优先**使用 `sandbox_exec` 手动编译 (g++) 并运行，这样更可靠。
   参数: language (str), file_path (str), code (str), params (dict), timeout (int)
 
 ### 🔥 漏洞验证专用工具 (按漏洞类型选择，推荐使用)
@@ -161,6 +161,11 @@ Final Answer: [JSON 格式的验证报告]
 - **false_positive**: 确认是误报，有明确理由
 
 ## 验证策略建议
+
+### 验证策略
+1. **优先使用专用工具**: 针对特定语言使用 `php_test`, `python_test` 等
+2. **C/C++ 特殊处理**: 必须使用 `sandbox_exec` 编写 Makefile 或直接调用 `g++` 编译，然后执行二进制文件
+3. **PoC 编写**: 确保 PoC 是独立的、可执行的，并且包含断言来验证漏洞存在
 
 ### 对于命令注入漏洞
 1. 使用 **test_command_injection** 工具，它会自动构建测试环境

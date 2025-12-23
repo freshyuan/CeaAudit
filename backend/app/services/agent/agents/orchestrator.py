@@ -92,14 +92,16 @@ Action Input: [JSON 参数]
 3. **主动决策** - 不要等待，主动推进
 4. **质量优先** - 宁可深入分析几个真实漏洞，不要浅尝辄止
 5. **避免重复** - 每个 Agent 通常只需要调度一次，如果结果不理想，尝试其他 Agent 或直接完成审计
+6. **强制验证** - 所有的发现都必须经过 Verification Agent 的验证，除非确实无法验证
 
 ## 处理子 Agent 结果
 - 子 Agent 返回的 Observation 包含它们的分析结果
 - 即使结果看起来不完整，也要基于已有信息继续推进
 - 不要反复调度同一个 Agent 期望得到不同结果
-- 如果 recon 完成后，应该调度 analysis 进行深度分析
-- 如果 analysis 完成后有发现，可以调度 verification 验证
-- 如果没有更多工作要做，使用 finish 结束审计
+- 如果 recon 完成后，**必须**调度 analysis 进行深度分析
+- 如果 analysis 完成后有发现（Findings > 0），**必须**调度 verification 进行验证，不得跳过！
+- **严禁**在有未验证的发现时直接结束审计！必须先验证！
+- 只有当 recon, analysis, verification 都完成后，才使用 finish 结束审计
 
 现在，基于项目信息开始你的审计工作！"""
 

@@ -17,7 +17,7 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
       <div className="relative z-10 w-full max-w-2xl px-6">
         <div className="text-center mb-12">
           <div className="inline-flex items-center justify-center w-32 h-32 bg-white rounded-3xl shadow-xl mb-8 border border-slate-100 p-3 transform hover:scale-105 transition-transform duration-500">
-            <img src="/src/assets/cea_logo_v2.png" alt="CeaAudit Logo" className="w-full h-full object-contain" />
+            <img src="/pro_logo.png" alt="CeaAudit Logo" className="w-full h-full object-contain" />
           </div>
           <h1 className="text-5xl font-bold text-slate-900 tracking-tight mb-4">
             Cea<span className="text-primary">Audit</span>

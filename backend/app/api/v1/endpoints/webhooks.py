@@ -109,7 +109,7 @@ async def handle_merge_request(payload: dict, db: AsyncSession, background_tasks
     await db.refresh(mr)
 
     # Trigger Agent Audit if opened/reopened or updated
-    if state == "opened" or state == "reopened":
+    if state in ["opened", "reopened"] or action == "update":
         # Create an AgentTask
         task_id = str(uuid.uuid4())
         agent_task = AgentTask(

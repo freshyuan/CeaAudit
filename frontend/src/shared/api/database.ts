@@ -162,6 +162,12 @@ export const api = {
     return res.data;
   },
 
+  async getAgentTasks(projectId?: string): Promise<any[]> {
+    const params = projectId ? { project_id: projectId } : {};
+    const res = await apiClient.get('/agent-tasks/', { params });
+    return res.data;
+  },
+
   async getAuditTaskById(id: string): Promise<AuditTask | null> {
     try {
       const res = await apiClient.get(`/tasks/${id}`);
@@ -199,6 +205,11 @@ export const api = {
 
   async getAuditIssues(taskId: string): Promise<AuditIssue[]> {
     const res = await apiClient.get(`/tasks/${taskId}/issues`);
+    return res.data;
+  },
+
+  async getAgentFindings(taskId: string): Promise<any[]> {
+    const res = await apiClient.get(`/agent-tasks/${taskId}/findings`);
     return res.data;
   },
 

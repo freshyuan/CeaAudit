@@ -1314,6 +1314,41 @@ async def _save_agent_tree(db: AsyncSession, task_id: str) -> None:
 
 # ============ API Endpoints ============
 
+@router.get("/", response_model=List[AgentTaskResponse])
+async def list_agent_tasks(
+    project_id: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(deps.get_current_user),
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
+    """
+    List agent tasks for current user's projects.
+    """
+    # 获取当前用户的项目ID列表
+    projects_result = await db.execute(
+        select(Project.id).where(Project.owner_id == current_user.id)
+    )
+    user_project_ids = [p[0] for p in projects_result.fetchall()]
+    
+    query = select(AgentTask).options(selectinload(AgentTask.project))
+    
+    # 过滤权限：只显示用户拥有的项目的任务
+    if not user_project_ids:
+        return []
+        
+    query = query.where(AgentTask.project_id.in_(user_project_ids))
+    
+    if project_id:
+        if project_id not in user_project_ids:
+            return []
+        query = query.where(AgentTask.project_id == project_id)
+        
+    query = query.order_by(AgentTask.created_at.desc()).offset(skip).limit(limit)
+    result = await db.execute(query)
+    return result.scalars().all()
+
+
 @router.post("/", response_model=AgentTaskResponse)
 async def create_agent_task(
     request: AgentTaskCreate,

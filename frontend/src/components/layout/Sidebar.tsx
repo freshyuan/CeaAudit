@@ -28,9 +28,9 @@ import { version } from "../../../package.json";
 
 // Icon mapping for routes
 const routeIcons: Record<string, React.ReactNode> = {
-    "/": <Bot className="w-5 h-5" />,
+    "/": <LayoutDashboard className="w-5 h-5" />,
+    "/agent-console": <Bot className="w-5 h-5" />,
     "/code-reviews": <GitPullRequest className="w-5 h-5" />,
-    "/dashboard": <LayoutDashboard className="w-5 h-5" />,
     "/projects": <FolderGit2 className="w-5 h-5" />,
     "/instant-analysis": <Zap className="w-5 h-5" />,
     "/audit-tasks": <ListTodo className="w-5 h-5" />,
@@ -96,16 +96,24 @@ export default function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
                             `}
                             onClick={() => setMobileOpen(false)}
                         >
-                            {/* Logo Icon Removed */}
+                            {/* Logo Icon */}
+                            <img
+                                src="/pro_logo.png"
+                                alt="Logo"
+                                className="w-12 h-12 object-contain"
+                            />
 
                             {/* Product Name */}
                             <div className={`
                                 flex flex-col min-w-0 transition-opacity duration-300
                                 ${collapsed ? 'opacity-0 w-0 hidden' : 'opacity-100'}
                             `}>
-                                <h1 className="font-bold text-2xl tracking-tight text-primary whitespace-nowrap">
+                                <h1 className="font-bold text-2xl tracking-tight text-blue-600 whitespace-nowrap leading-none">
                                     CeaAudit
                                 </h1>
+                                <span className="text-sm text-slate-500 font-medium tracking-wide whitespace-nowrap mt-1">
+                                    智能代码审计平台
+                                </span>
                             </div>
                         </Link>
 
@@ -131,54 +139,68 @@ export default function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
 
                     {/* Navigation */}
                     <nav className="flex-1 overflow-y-auto py-4 px-3 custom-scrollbar">
-                        <div className="space-y-1">
-                            {visibleRoutes.map((route) => {
-                                const isActive = location.pathname === route.path;
+                        <div className="space-y-6">
+                            {["驾驶舱", "审计作业", "策略资产", "系统管理"].map((groupName) => {
+                                const groupRoutes = visibleRoutes.filter(r => r.group === groupName);
+                                if (groupRoutes.length === 0) return null;
+
                                 return (
-                                    <Link
-                                        key={route.path}
-                                        to={route.path}
-                                        className={`
-                                            flex items-center gap-3 px-3 py-2.5
-                                            transition-all duration-200 group relative rounded-lg
-                                            ${isActive
-                                                ? "bg-blue-50 text-priority border border-blue-100"
-                                                : "text-slate-500 hover:text-slate-900 hover:bg-slate-50 border border-transparent"
-                                            }
-                                        `}
-                                        onClick={() => setMobileOpen(false)}
-                                        title={collapsed ? route.name : undefined}
-                                    >
-                                        {/* Active indicator */}
-                                        {isActive && (
-                                            <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-r" />
-                                        )}
-
-                                        {/* Icon */}
-                                        <span className={`
-                                            flex-shrink-0 transition-colors duration-200
-                                            ${isActive ? "text-primary" : "text-slate-400 group-hover:text-slate-600"}
-                                        `}>
-                                            {routeIcons[route.path] || <LayoutDashboard className="w-5 h-5" />}
-                                        </span>
-
-                                        {/* Label */}
+                                    <div key={groupName} className="space-y-1">
                                         {!collapsed && (
-                                            <span className={`
-                                                font-mono text-sm tracking-wide
-                                                ${isActive ? 'font-semibold' : 'font-medium'}
-                                            `}>
-                                                {route.name}
-                                            </span>
+                                            <div className="px-3 mb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                                {groupName}
+                                            </div>
                                         )}
+                                        {groupRoutes.map((route) => {
+                                            const isActive = location.pathname === route.path;
+                                            return (
+                                                <Link
+                                                    key={route.path}
+                                                    to={route.path}
+                                                    className={`
+                                                        flex items-center gap-3 px-3 py-2.5
+                                                        transition-all duration-200 group relative rounded-lg
+                                                        ${isActive
+                                                            ? "bg-blue-50 text-priority border border-blue-100"
+                                                            : "text-slate-500 hover:text-slate-900 hover:bg-slate-50 border border-transparent"
+                                                        }
+                                                    `}
+                                                    onClick={() => setMobileOpen(false)}
+                                                    title={collapsed ? route.name : undefined}
+                                                >
+                                                    {/* Active indicator */}
+                                                    {isActive && (
+                                                        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-r" />
+                                                    )}
 
-                                        {/* Hover arrow */}
-                                        {!isActive && !collapsed && (
-                                            <span className="absolute right-3 opacity-0 group-hover:opacity-100 text-xs text-primary transition-opacity">
-                                                →
-                                            </span>
-                                        )}
-                                    </Link>
+                                                    {/* Icon */}
+                                                    <span className={`
+                                                        flex-shrink-0 transition-colors duration-200
+                                                        ${isActive ? "text-primary" : "text-slate-400 group-hover:text-slate-600"}
+                                                    `}>
+                                                        {routeIcons[route.path] || <LayoutDashboard className="w-5 h-5" />}
+                                                    </span>
+
+                                                    {/* Label */}
+                                                    {!collapsed && (
+                                                        <span className={`
+                                                            font-mono text-sm tracking-wide
+                                                            ${isActive ? 'font-semibold' : 'font-medium'}
+                                                        `}>
+                                                            {route.name}
+                                                        </span>
+                                                    )}
+
+                                                    {/* Hover arrow */}
+                                                    {!isActive && !collapsed && (
+                                                        <span className="absolute right-3 opacity-0 group-hover:opacity-100 text-xs text-primary transition-opacity">
+                                                            →
+                                                        </span>
+                                                    )}
+                                                </Link>
+                                            );
+                                        })}
+                                    </div>
                                 );
                             })}
                         </div>

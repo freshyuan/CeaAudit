@@ -1,13 +1,12 @@
 /**
  * Code Reviews (MR/PR) Page
- * Replicates the design requested by the user
+ * Design consistent with Audit Rules page
  */
 
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
     GitPullRequest,
-    Hash,
     Bug,
     Zap,
     MoreHorizontal,
@@ -16,7 +15,12 @@ import {
     Filter,
     CheckCircle2,
     Clock,
-    AlertTriangle
+    AlertTriangle,
+    Shield,
+    Activity,
+    GitMerge,
+    AlertOctagon,
+    Terminal
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,40 +39,6 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-// Mock Data
-const mockReviews = [
-    {
-        id: "341",
-        project: "com/cea/project",
-        language: "Java",
-        riskScore: 7.5,
-        findings: ["hash", "bug", "zap"],
-        status: "rejected",
-        statusText: "Rejected (High Risk)",
-        updatedAt: "2h ago"
-    },
-    {
-        id: "323",
-        project: "com/cea/project",
-        language: "Python",
-        riskScore: 6.9,
-        findings: [],
-        status: "approved",
-        statusText: "Approved (Auto-fixed)",
-        updatedAt: "5h ago"
-    },
-    {
-        id: "342",
-        project: "com/cea/project",
-        language: "Go",
-        riskScore: 4.7,
-        findings: [],
-        status: "pending",
-        statusText: "Pending Review",
-        updatedAt: "1d ago"
-    }
-];
 
 export default function CodeReviews() {
     const [searchTerm, setSearchTerm] = useState("");
@@ -91,6 +61,14 @@ export default function CodeReviews() {
             setLoading(false);
         }
     };
+
+    // Derived Stats
+    const totalReviews = reviews.length;
+    const highRiskCount = reviews.filter(r => (r.risk_score || 0) >= 7).length;
+    const avgScore = totalReviews > 0
+        ? (reviews.reduce((acc, r) => acc + (r.risk_score || 0), 0) / totalReviews).toFixed(1)
+        : "0.0";
+    const pendingCount = reviews.filter(r => r.audit_status !== 'completed').length;
 
     const getStatusBadge = (status: string) => {
         switch (status) {
@@ -122,7 +100,6 @@ export default function CodeReviews() {
     }
 
     const getLanguageIcon = (lang: string) => {
-        // Simple mapping
         const l = lang?.toLowerCase() || '';
         if (l.includes('java')) return <span className="flex items-center gap-2 font-medium text-slate-700">☕ Java</span>;
         if (l.includes('python')) return <span className="flex items-center gap-2 font-medium text-slate-700">🐍 Python</span>;
@@ -145,47 +122,95 @@ export default function CodeReviews() {
         );
     };
 
-    // Formatting Date
     const formatDate = (dateString: string) => {
         if (!dateString) return "-";
         return new Date(dateString).toLocaleString('zh-CN');
     };
 
     return (
-        <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">代码审查 (MR/PR)</h1>
-                <Button className="bg-primary hover:bg-primary/90">
-                    <GitPullRequest className="w-4 h-4 mr-2" />
-                    扫描新请求
-                </Button>
+        <div className="space-y-6 p-6 min-h-screen font-sans relative">
+
+            {/* Stats Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 relative z-10">
+                <div className="cloud-card p-4">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <p className="text-xs font-semibold text-slate-500 uppercase">审查总数</p>
+                            <p className="text-2xl font-bold text-slate-900 mt-1">{totalReviews}</p>
+                        </div>
+                        <div className="p-2 bg-blue-50 rounded-lg">
+                            <GitMerge className="w-6 h-6 text-primary" />
+                        </div>
+                    </div>
+                </div>
+
+                <div className="cloud-card p-4">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <p className="text-xs font-semibold text-slate-500 uppercase">高风险 MR</p>
+                            <p className="text-2xl font-bold text-rose-600 mt-1">{highRiskCount}</p>
+                        </div>
+                        <div className="p-2 bg-rose-50 rounded-lg">
+                            <AlertOctagon className="w-6 h-6 text-rose-500" />
+                        </div>
+                    </div>
+                </div>
+
+                <div className="cloud-card p-4">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <p className="text-xs font-semibold text-slate-500 uppercase">平均风险分</p>
+                            <p className="text-2xl font-bold text-slate-900 mt-1">{avgScore}</p>
+                        </div>
+                        <div className="p-2 bg-amber-50 rounded-lg">
+                            <Activity className="w-6 h-6 text-amber-500" />
+                        </div>
+                    </div>
+                </div>
+
+                <div className="cloud-card p-4">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <p className="text-xs font-semibold text-slate-500 uppercase">待审核</p>
+                            <p className="text-2xl font-bold text-slate-900 mt-1">{pendingCount}</p>
+                        </div>
+                        <div className="p-2 bg-sky-50 rounded-lg">
+                            <Clock className="w-6 h-6 text-sky-500" />
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="p-6 border-b border-slate-100 flex flex-col md:flex-row items-center justify-between gap-4">
-                    <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                        近期代码审查任务 (CI/CD 集成)
-                    </h2>
-                    <div className="flex items-center gap-2 w-full md:w-auto">
-                        <div className="relative flex-1 md:w-64">
+            {/* Action Bar / Middle Header */}
+            <div className="cloud-card p-0 relative z-10">
+                <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                    <div className="flex items-center gap-2">
+                        <Terminal className="w-5 h-5 text-primary" />
+                        <h3 className="font-bold text-slate-800">近期代码审查任务 (CI/CD 集成)</h3>
+                    </div>
+                    <div className="ml-auto flex items-center gap-2">
+                        <div className="relative w-64 mr-2">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <Input
                                 placeholder="搜索 MR, 项目..."
-                                className="pl-9 h-9"
+                                className="pl-9 h-9 bg-white"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
                         </div>
-                        <Button variant="outline" size="sm" className="h-9">
-                            <Filter className="w-4 h-4 mr-2" />
-                            筛选
+                        <Button className="bg-primary hover:bg-primary/90 h-9 shadow-sm">
+                            <GitPullRequest className="w-4 h-4 mr-2" />
+                            扫描新请求
                         </Button>
                     </div>
                 </div>
+            </div>
 
+            {/* List Table */}
+            <div className="cloud-card p-0 relative z-10 overflow-hidden">
                 <Table>
                     <TableHeader>
-                        <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
+                        <TableRow className="bg-slate-50/30 hover:bg-slate-50/50">
                             <TableHead className="font-semibold text-slate-900">MR/Commit ID</TableHead>
                             <TableHead className="font-semibold text-slate-900">项目</TableHead>
                             <TableHead className="font-semibold text-slate-900">语言</TableHead>
@@ -199,32 +224,41 @@ export default function CodeReviews() {
                     <TableBody>
                         {loading ? (
                             <TableRow>
-                                <TableCell colSpan={8} className="text-center py-8 text-slate-500">
-                                    加载中...
+                                <TableCell colSpan={8} className="text-center py-12 text-slate-500">
+                                    <div className="flex flex-col items-center gap-2">
+                                        <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+                                        <span>加载数据中...</span>
+                                    </div>
                                 </TableCell>
                             </TableRow>
                         ) : reviews.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={8} className="text-center py-8 text-slate-500">
-                                    暂无代码审查记录
+                                <TableCell colSpan={8} className="text-center py-16 text-slate-500">
+                                    <div className="flex flex-col items-center justify-center">
+                                        <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mb-3">
+                                            <GitPullRequest className="w-6 h-6 text-slate-300" />
+                                        </div>
+                                        <p className="font-medium text-slate-600">暂无代码审查记录</p>
+                                    </div>
                                 </TableCell>
                             </TableRow>
                         ) : (
                             reviews.map((review) => (
                                 <TableRow key={review.id} className="hover:bg-slate-50/50">
                                     <TableCell className="font-medium">
-                                        <Link to={`/merge-requests/${review.id}`} className="text-blue-600 hover:underline hover:text-blue-700 font-semibold">
-                                            MR !{review.iid} <span className="text-slate-500 font-normal text-xs ml-1">{review.title}</span>
+                                        <Link to={`/merge-requests/${review.id}`} className="text-blue-600 hover:underline hover:text-blue-700 font-semibold group flex items-center gap-1">
+                                            MR !{review.iid}
+                                            <span className="text-slate-500 font-normal text-xs">{review.title}</span>
                                         </Link>
                                     </TableCell>
-                                    <TableCell className="text-slate-600">{review.project}</TableCell>
+                                    <TableCell className="text-slate-600 text-sm">{review.project}</TableCell>
                                     <TableCell>{getLanguageIcon(review.language)}</TableCell>
                                     <TableCell>{getRiskScoreBadge(review.risk_score)}</TableCell>
                                     <TableCell>
                                         {getAuditStatusBadge(review.audit_status)}
                                     </TableCell>
                                     <TableCell>{getStatusBadge(review.status)}</TableCell>
-                                    <TableCell className="text-sm text-slate-500">{formatDate(review.updated_at)}</TableCell>
+                                    <TableCell className="text-xs text-slate-500 font-mono">{formatDate(review.updated_at)}</TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex items-center justify-end gap-2">
                                             <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-slate-700">
