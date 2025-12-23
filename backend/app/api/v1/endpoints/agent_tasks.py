@@ -487,6 +487,36 @@ async def _execute_agent_task(task_id: str):
                         })
                         await db.commit()
                         logger.info(f"✅ Synced MR {mr.id} status to completed")
+                        
+                        # 🔥 Post Comment to GitLab MR
+                        try:
+                            from app.services.platform.gitlab_service import GitLabService
+                            
+                            def get_severity_emoji(count):
+                                return "🔴" if count > 0 else "⚪"
+                            
+                            report_link = f"{settings.FRONTEND_URL}/agent-audit/{task_id}"
+                            
+                            comment_body = (
+                                f"### 🛡️ DeepAudit Security Scan Completed\n\n"
+                                f"**Result**: {task.issues_count} issues found with Security Score {task.quality_score:.1f}/100\n\n"
+                                f"| Severity | Count | Status |\n"
+                                f"| :--- | :--- | :--- |\n"
+                                f"| **Critical** | {task.critical_count} | {get_severity_emoji(task.critical_count)} |\n"
+                                f"| **High** | {task.high_count} | {get_severity_emoji(task.high_count)} |\n"
+                                f"| **Medium** | {task.medium_count} | {get_severity_emoji(task.medium_count)} |\n"
+                                f"| **Low** | {task.low_count} | {get_severity_emoji(task.low_count)} |\n\n"
+                                f"🔍 [**View Detailed Audit Report**]({report_link})\n"
+                            )
+                            
+                            if project.repository_url:
+                                await GitLabService.post_mr_comment(
+                                    repository_url=project.repository_url,
+                                    mr_iid=mr.mr_iid,
+                                    body=comment_body
+                                )
+                        except Exception as comment_error:
+                            logger.error(f"Failed to post GitLab comment: {comment_error}")
                 except Exception as e:
                     logger.error(f"Failed to sync MR status: {e}")
 
