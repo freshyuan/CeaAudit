@@ -113,8 +113,18 @@ async def handle_merge_request(payload: dict, db: AsyncSession, background_tasks
 
     # Trigger Agent Audit if opened/reopened or updated
     if state in ["opened", "reopened"] or action == "update":
+        # Extract Commit SHA
+        last_commit = attr.get("last_commit", {})
+        commit_sha = last_commit.get("id")
+        
         # Create an AgentTask
         task_id = str(uuid.uuid4())
+        
+        # Store Commit SHA in agent_config
+        agent_config = {}
+        if commit_sha:
+            agent_config["commit_sha"] = commit_sha
+            
         agent_task = AgentTask(
             id=task_id,
             project_id=project.id,
@@ -124,6 +134,7 @@ async def handle_merge_request(payload: dict, db: AsyncSession, background_tasks
             created_by=project.owner_id, # Use project owner as task creator
             branch_name=attr.get("source_branch"),
             task_type="mr_review",
+            agent_config=agent_config
         )
         db.add(agent_task)
         await db.commit()

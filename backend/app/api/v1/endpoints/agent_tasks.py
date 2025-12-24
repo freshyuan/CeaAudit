@@ -509,12 +509,25 @@ async def _execute_agent_task(task_id: str):
                                 f"🔍 [**View Detailed Audit Report**]({report_link})\n"
                             )
                             
+                            
                             if project.repository_url:
+                                # Post to MR
                                 await GitLabService.post_mr_comment(
                                     repository_url=project.repository_url,
                                     mr_iid=mr.mr_iid,
                                     body=comment_body
                                 )
+                                
+                                # Post to Commit (if SHA available)
+                                agent_config = task.agent_config or {}
+                                commit_sha = agent_config.get("commit_sha")
+                                if commit_sha:
+                                    logger.info(f"Posting comment to commit {commit_sha}...")
+                                    await GitLabService.post_commit_comment(
+                                        repository_url=project.repository_url,
+                                        commit_sha=commit_sha,
+                                        body=comment_body
+                                    )
                         except Exception as comment_error:
                             logger.error(f"Failed to post GitLab comment: {comment_error}")
                 except Exception as e:
