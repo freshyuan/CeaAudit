@@ -499,7 +499,7 @@ async def _execute_agent_task(task_id: str):
                             
                             comment_body = (
                                 f"### 🛡️ DeepAudit Security Scan Completed\n\n"
-                                f"**Result**: {task.issues_count} issues found with Security Score {task.quality_score:.1f}/100\n\n"
+                                f"**Result**: {task.findings_count} findings found with Security Score {task.quality_score:.1f}/100\n\n"
                                 f"| Severity | Count | Status |\n"
                                 f"| :--- | :--- | :--- |\n"
                                 f"| **Critical** | {task.critical_count} | {get_severity_emoji(task.critical_count)} |\n"
