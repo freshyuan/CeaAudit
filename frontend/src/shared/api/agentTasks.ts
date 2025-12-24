@@ -442,3 +442,14 @@ export async function downloadAgentReport(taskId: string, format: "markdown" | "
   window.URL.revokeObjectURL(url);
 }
 
+/**
+ * 获取 Agent 任务报告内容 (Markdown)
+ */
+export async function getAgentReportContent(taskId: string): Promise<string> {
+  const response = await apiClient.get(`/agent-tasks/${taskId}/report`, {
+    params: { format: 'markdown' },
+    responseType: 'text',
+  });
+  return response.data;
+}
+

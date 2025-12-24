@@ -179,3 +179,16 @@ export async function toggleRule(ruleSetId: string, ruleId: string): Promise<{ e
   const response = await apiClient.put(`/rules/${ruleSetId}/rules/${ruleId}/toggle`);
   return response.data;
 }
+// 触发规则同步 (CVE/OWASP)
+export async function syncRules(type: 'cve' | 'owasp'): Promise<{ status: string; message: string }> {
+  try {
+    const response = await apiClient.post(`/rules/sync?type=${type}`);
+    return response.data;
+  } catch (error: any) {
+    // 简单的错误处理，确保返回统一格式
+    if (error.response && error.response.data) {
+      throw new Error(error.response.data.detail || '同步失败');
+    }
+    throw error;
+  }
+}

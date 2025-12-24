@@ -31,6 +31,7 @@ import {
   Activity,
   CheckCircle,
   Terminal,
+  RotateCw,
 } from 'lucide-react';
 import {
   getRuleSets,
@@ -43,6 +44,7 @@ import {
   updateRule,
   deleteRule,
   toggleRule,
+  syncRules,
   type AuditRuleSet,
   type AuditRule,
   type AuditRuleSetCreate,
@@ -99,8 +101,24 @@ export default function AuditRules() {
     severity: 'medium', custom_prompt: '', fix_suggestion: '', reference_url: '', enabled: true,
   });
   const [importJson, setImportJson] = useState('');
+  const [syncing, setSyncing] = useState<string | null>(null);
 
   useEffect(() => { loadRuleSets(); }, []);
+
+  const handleSyncRules = async (type: 'cve' | 'owasp') => {
+    try {
+      setSyncing(type);
+      toast.info(`正在同步 ${type.toUpperCase()} 规则库...`);
+      await syncRules(type);
+      toast.success(`${type.toUpperCase()} 规则库同步请求已发送，请稍候查看更新`);
+      // 延迟刷新一下列表
+      setTimeout(() => loadRuleSets(), 2000);
+    } catch (error: any) {
+      toast.error(error.message || '同步失败');
+    } finally {
+      setSyncing(null);
+    }
+  };
 
   const loadRuleSets = async () => {
     try {
@@ -349,18 +367,32 @@ export default function AuditRules() {
                         {ruleSet.name}
                         {ruleSet.is_system && <Badge variant="secondary" className="bg-blue-50 text-blue-600 border-blue-100">系统</Badge>}
                         {ruleSet.is_default && <Badge variant="secondary" className="bg-emerald-50 text-emerald-600 border-emerald-100">默认</Badge>}
-                        {/* CVE规则集显示最近更新时间 */}
-                        {ruleSet.name === 'CVE漏洞模式' && ruleSet.latest_rule_time && (
-                          <span className="text-xs text-slate-500 font-normal flex items-center gap-1">
-                            <Activity className="w-3 h-3" />
-                            最近更新: {new Date(ruleSet.latest_rule_time).toLocaleString('zh-CN', {
-                              year: 'numeric',
-                              month: '2-digit',
-                              day: '2-digit',
-                              hour: '2-digit',
-                              minute: '2-digit'
-                            })}
-                          </span>
+
+                        {/* CVE/OWASP 更新状态 */}
+                        {(ruleSet.name === 'CVE漏洞模式' || ruleSet.name.includes('OWASP')) && (
+                          <div className="flex items-center gap-3 ml-2">
+                            {ruleSet.latest_rule_time && (
+                              <span className="text-xs text-slate-500 font-normal flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-full">
+                                <Activity className="w-3 h-3 text-slate-400" />
+                                最近更新: {new Date(ruleSet.latest_rule_time).toLocaleString('zh-CN', {
+                                  month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+                                })}
+                              </span>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className={`h-6 px-2 text-xs border border-primary/20 text-primary hover:bg-primary/5 ${syncing === (ruleSet.name.includes('CVE') ? 'cve' : 'owasp') ? 'animate-pulse' : ''}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSyncRules(ruleSet.name.includes('CVE') ? 'cve' : 'owasp');
+                              }}
+                              disabled={!!syncing}
+                            >
+                              <RotateCw className={`w-3 h-3 mr-1 ${syncing === (ruleSet.name.includes('CVE') ? 'cve' : 'owasp') ? 'animate-spin' : ''}`} />
+                              {syncing === (ruleSet.name.includes('CVE') ? 'cve' : 'owasp') ? '同步中...' : '立即更新'}
+                            </Button>
+                          </div>
                         )}
                       </h3>
                       <p className="text-sm text-slate-500">{ruleSet.description}</p>

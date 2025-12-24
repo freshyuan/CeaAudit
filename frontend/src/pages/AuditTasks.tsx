@@ -66,6 +66,7 @@ import { getAgentTasks, cancelAgentTask, type AgentTask } from "@/shared/api/age
 import type { AuditTask } from "@/shared/types";
 import CreateTaskDialog from "@/components/audit/CreateTaskDialog";
 import CreateAgentTaskDialog from "@/components/agent/CreateAgentTaskDialog";
+import { AuditReportModal } from "@/components/common/AuditReportModal";
 
 type TaskTab = "mr" | "agent" | "regular";
 
@@ -90,6 +91,7 @@ interface UnifiedTask {
   detailUrl: string;
   rawStatus: string;
   progress?: number;
+  agentTaskId?: string;
 }
 
 export default function AuditTasks() {
@@ -113,6 +115,8 @@ export default function AuditTasks() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showAgentCreateDialog, setShowAgentCreateDialog] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [selectedReportTask, setSelectedReportTask] = useState<{ id: string, name: string } | null>(null);
   const [cancellingTaskId, setCancellingTaskId] = useState<string | null>(null);
   const [cancellingAgentTaskId, setCancellingAgentTaskId] = useState<string | null>(null);
 
@@ -264,7 +268,8 @@ export default function AuditTasks() {
     status: t.status,
     rawStatus: t.status,
     detailUrl: `/tasks/${t.id}`,
-    progress: t.status === 'running' ? calculateTaskProgress(t) : undefined
+    progress: t.status === 'running' ? calculateTaskProgress(t) : undefined,
+    agentTaskId: t.id // Regular task ID is the audit ID
   });
 
   // 2. Agent
@@ -282,7 +287,8 @@ export default function AuditTasks() {
     status: t.status,
     rawStatus: t.status,
     detailUrl: `/agent-audit/${t.id}`,
-    progress: t.status === 'running' ? t.progress_percentage : undefined
+    progress: t.status === 'running' ? t.progress_percentage : undefined,
+    agentTaskId: t.id // Agent task ID is itself
   });
 
   // 3. MR - Updated to match Agent Task "exactly"
@@ -313,7 +319,8 @@ export default function AuditTasks() {
     rawStatus: mr.agent_status || mr.audit_status || mr.status,
     detailUrl: mr.latest_task_id ? `/agent-audit/${mr.latest_task_id}` : `/merge-requests/${mr.id}`,
     // Use agent progress
-    progress: mr.progress_percentage
+    progress: mr.progress_percentage,
+    agentTaskId: mr.latest_task_id // Use the linked Agent Task ID for reports
   });
 
 
@@ -607,6 +614,26 @@ export default function AuditTasks() {
                             <TooltipContent>查看详情</TooltipContent>
                           </Tooltip>
 
+                          {/* View Report Button */}
+                          {(task.status === 'completed' || task.status === 'merged') && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-8 w-8 text-slate-500 hover:text-blue-600 hover:bg-blue-50"
+                                  onClick={() => {
+                                    setSelectedReportTask({ id: task.agentTaskId ?? task.id, name: task.project });
+                                    setShowReportModal(true);
+                                  }}
+                                >
+                                  <FileText className="w-4 h-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>查看报告</TooltipContent>
+                            </Tooltip>
+                          )}
+
                           {/* Cancel Button Conditional */}
                           {(task.rawStatus === 'running' || task.rawStatus === 'pending') && (
                             task.type !== 'mr' && (
@@ -645,6 +672,13 @@ export default function AuditTasks() {
       <CreateAgentTaskDialog
         open={showAgentCreateDialog}
         onOpenChange={setShowAgentCreateDialog}
+      />
+
+      <AuditReportModal
+        open={showReportModal}
+        onOpenChange={setShowReportModal}
+        taskId={selectedReportTask?.id || null}
+        taskName={selectedReportTask?.name}
       />
     </div>
   );

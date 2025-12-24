@@ -338,7 +338,6 @@ CVE详情页面内容:
                         await db.rollback()
                         continue
 
-                # 4. 报告结果
                 if new_rules:
                     logger.info(f"✅ Successfully imported {len(new_rules)} new CVE rules.")
                 else:
@@ -346,4 +345,163 @@ CVE详情页面内容:
 
             except Exception as e:
                 logger.error(f"Error during CVE sync: {e}")
+                await db.rollback()
+
+    # ==================== OWASP Sync ====================
+
+    OWASP_RULE_SET_NAME = "OWASP漏洞模式"
+    OWASP_RULE_SET_DESC = "基于OWASP Cheat Sheet Series的最佳实践规则库，实时更新"
+
+    @classmethod
+    async def get_or_create_owasp_rule_set(cls, db: AsyncSession) -> AuditRuleSet:
+        result = await db.execute(select(AuditRuleSet).where(AuditRuleSet.name == cls.OWASP_RULE_SET_NAME))
+        rule_set = result.scalars().first()
+        
+        if not rule_set:
+            # Check if old "OWASP Top 10" exists and rename/update it or create new
+            old_result = await db.execute(select(AuditRuleSet).where(AuditRuleSet.name == "OWASP Top 10"))
+            old_rule_set = old_result.scalars().first()
+            
+            if old_rule_set:
+                logger.info("Renaming existing 'OWASP Top 10' rule set to new format...")
+                old_rule_set.name = cls.OWASP_RULE_SET_NAME
+                old_rule_set.description = cls.OWASP_RULE_SET_DESC
+                db.add(old_rule_set)
+                await db.commit()
+                await db.refresh(old_rule_set)
+                return old_rule_set
+
+            rule_set = AuditRuleSet(
+                name=cls.OWASP_RULE_SET_NAME,
+                description=cls.OWASP_RULE_SET_DESC,
+                language="all",
+                rule_type="security",
+                is_system=True
+            )
+            db.add(rule_set)
+            await db.commit()
+            await db.refresh(rule_set)
+            logger.info(f"Created new rule set: {cls.OWASP_RULE_SET_NAME}")
+        
+        return rule_set
+
+    @classmethod
+    async def sync_owasp_rules(cls):
+        """
+        Sync OWASP rules from Cheat Sheet Series.
+        """
+        logger.info("Starting OWASP rule synchronization...")
+        
+        from app.services.crawler import OWASPCrawler
+        
+        # 1. Fetch latest OWASP Cheat Sheets
+        sheets = await OWASPCrawler.fetch_owasp_cheatsheets()
+        if not sheets:
+            logger.info("No OWASP Cheat Sheets fetched. Skipping update.")
+            return
+
+        async with AsyncSessionLocal() as db:
+            try:
+                # 2. Get Rule Set
+                rule_set = await cls.get_or_create_owasp_rule_set(db)
+
+                # 3. Filter existing rules
+                # Use filename or title as unique identifier part in rule_code
+                sheet_titles = [s['title'] for s in sheets]
+                
+                # Check which Rules already exist (assuming rule_code format: OWASP-{Hash/Simplification})
+                # For simplicity, we'll check by rule name for now or construct a code
+                
+                new_rules = []
+                for sheet in sheets:
+                    # Construct a unique rule code
+                    # e.g., OWASP-SQL-INJECTION
+                    safe_title = sheet['title'].upper().replace(' ', '_').replace('-', '_')[:30]
+                    rule_code = f"OWASP_{safe_title}"
+                    
+                    # Check if exists
+                    result = await db.execute(select(AuditRule).where(
+                        AuditRule.rule_set_id == rule_set.id,
+                        AuditRule.rule_code == rule_code
+                    ))
+                    if result.scalar_one_or_none():
+                        continue
+
+                    # Enhance with LLM
+                    try:
+                        logger.info(f"Enhancing OWASP Sheet '{sheet['title']}' with LLM...")
+                        
+                        # Simulated content for LLM context (in valid implementation we might fetch the cheat sheet page content)
+                        # For now we use the title and summary
+                        
+                        # We reuse the enhance_cve_with_llm logic but adapted or just call LLM directly here
+                        # adapting:
+                        system_prompt = """你是一个代码安全专家。请根据OWASP最佳实践标题和简介，生成一条具体的代码审计规则。
+核心要求: 生成包含具体代码模式检测的规则。
+
+输出JSON格式:
+{
+    "name": "规则名称",
+    "description": "详细描述",
+    "category": "security",
+    "custom_prompt": "具体的代码检测步骤",
+    "fix_suggestion": "修复代码示例"
+}"""
+                        user_prompt = f"""标题: {sheet['title']}
+简介: {sheet['summary']}
+链接: {sheet['url']}
+
+请基于此生成一条通用的代码安全检查规则。"""
+
+                        # Reuse LLM Service
+                        from app.services.llm.service import LLMService
+                        global PLACEHOLDER_CONFIG
+                        llm_service = LLMService(PLACEHOLDER_CONFIG)
+                        
+                        response = await llm_service.chat_completion_raw(
+                            messages=[
+                                {"role": "system", "content": system_prompt},
+                                {"role": "user", "content": user_prompt}
+                            ],
+                            temperature=0.3
+                        )
+                        
+                        content = response.get("content", "")
+                        # Parse JSON (simplified)
+                        if "```json" in content:
+                            content = content.split("```json")[1].split("```")[0]
+                        elif "```" in content:
+                            content = content.split("```")[1].split("```")[0]
+                        
+                        enhanced = json.loads(content.strip())
+                        
+                        rule = AuditRule(
+                            rule_set_id=rule_set.id,
+                            rule_code=rule_code,
+                            name=enhanced.get("name", sheet['title']),
+                            description=enhanced.get("description", sheet['summary']),
+                            category="security",
+                            severity="high", # Default to high for OWASP
+                            custom_prompt=enhanced.get("custom_prompt", f"Check for {sheet['title']} violations"),
+                            fix_suggestion=enhanced.get("fix_suggestion", f"Follow usage guides at {sheet['url']}"),
+                            reference_url=sheet['url'],
+                            enabled=True
+                        )
+                        
+                        db.add(rule)
+                        await db.commit()
+                        new_rules.append(rule)
+                        logger.info(f"💾 Saved OWASP Rule {rule_code}")
+                        
+                    except Exception as e:
+                        logger.error(f"Failed to process OWASP sheet {sheet['title']}: {e}")
+                        continue
+
+                if new_rules:
+                    logger.info(f"✅ Successfully imported {len(new_rules)} new OWASP rules.")
+                else:
+                    logger.info("No new OWASP rules to import.")
+
+            except Exception as e:
+                logger.error(f"Error during OWASP sync: {e}")
                 await db.rollback()

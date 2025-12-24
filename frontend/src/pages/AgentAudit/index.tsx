@@ -32,6 +32,7 @@ import {
   AgentErrorBoundary,
 } from "./components";
 import ReportExportDialog from "./components/ReportExportDialog";
+import { AuditReportModal } from "@/components/common/AuditReportModal";
 import { useAgentAuditState } from "./hooks";
 import { ACTION_VERBS, POLLING_INTERVALS } from "./constants";
 import { cleanThinkingContent, truncateOutput, createLogItem } from "./utils";
@@ -53,6 +54,7 @@ function AgentAuditPageContent() {
   const [showSplash, setShowSplash] = useState(!taskId);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [statusVerb, setStatusVerb] = useState(ACTION_VERBS[0]);
   const [statusDots, setStatusDots] = useState(0);
@@ -662,6 +664,11 @@ function AgentAuditPageContent() {
     setShowExportDialog(true);
   };
 
+  const handleViewReport = () => {
+    if (!task) return;
+    setShowReportModal(true);
+  };
+
   // ============ Render ============
 
 
@@ -700,6 +707,7 @@ function AgentAuditPageContent() {
         isCancelling={isCancelling}
         onCancel={handleCancel}
         onExport={handleExportReport}
+        onViewReport={handleViewReport}
         onNewAudit={() => setShowCreateDialog(true)}
       />
 
@@ -869,6 +877,14 @@ function AgentAuditPageContent() {
         task={task}
         findings={findings}
       />
+
+      <AuditReportModal
+        open={showReportModal}
+        onOpenChange={setShowReportModal}
+        taskId={task?.id || null}
+        taskName={task?.name || undefined}
+      />
+
     </div>
   );
 }

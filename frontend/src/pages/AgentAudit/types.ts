@@ -119,6 +119,7 @@ export interface HeaderProps {
   isCancelling: boolean;
   onCancel: () => void;
   onExport: () => void;
+  onViewReport: () => void;
   onNewAudit: () => void;
 }
 
