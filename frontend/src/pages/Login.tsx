@@ -91,7 +91,7 @@ export default function Login() {
           <div className="inline-flex items-center justify-center p-3 bg-white border border-slate-200 rounded-xl shadow-sm mb-6">
             <img
               src="/pro_logo.png"
-              alt="DeepAudit"
+              alt="CeaAudit"
               className="w-12 h-12 object-contain"
             />
           </div>

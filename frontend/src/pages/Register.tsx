@@ -59,13 +59,13 @@ export default function Register() {
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center p-3 bg-white border border-slate-200 rounded-xl shadow-sm mb-6">
             <img
-              src="/logo_deepaudit.png"
-              alt="DeepAudit"
+              src="/pro_logo.png"
+              alt="CeaAudit"
               className="w-12 h-12 object-contain"
             />
           </div>
           <div className="text-3xl font-bold tracking-tight mb-2 text-slate-900">
-            <span className="text-primary">Deep</span>
+            <span className="text-primary">Cea</span>
             <span>Audit</span>
           </div>
           <p className="text-sm text-slate-500 font-medium">

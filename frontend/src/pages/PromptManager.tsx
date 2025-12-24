@@ -191,23 +191,9 @@ export default function PromptManager() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">提示词模板管理</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            管理用于代码审计的系统提示词、用户提示词和分析模板
-          </p>
-        </div>
-        <Button onClick={() => { resetForm(); setShowCreateDialog(true); }} className="bg-primary hover:bg-primary/90 shadow-sm">
-          <Plus className="w-4 h-4 mr-2" />
-          新建模板
-        </Button>
-      </div>
-
+    <div className="space-y-6 p-6 min-h-screen font-sans relative">
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 relative z-10">
         <div className="cloud-card p-4 border-l-4 border-l-primary">
           <div className="flex items-center justify-between">
             <div>
@@ -254,6 +240,20 @@ export default function PromptManager() {
               <Activity className="w-5 h-5 text-amber-500" />
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Action Bar */}
+      <div className="cloud-card p-0 relative z-10">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+          <div className="flex items-center gap-2">
+            <Terminal className="w-5 h-5 text-primary" />
+            <h3 className="font-bold text-slate-800">提示词模板管理</h3>
+          </div>
+          <Button onClick={() => { resetForm(); setShowCreateDialog(true); }} className="bg-primary hover:bg-primary/90 shadow-sm h-9">
+            <Plus className="w-4 h-4 mr-2" />
+            新建模板
+          </Button>
         </div>
       </div>
 

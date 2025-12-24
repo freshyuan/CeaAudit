@@ -9,15 +9,15 @@
 // ==================== 应用配置 ====================
 export const env = {
   // 应用ID
-  APP_ID: import.meta.env.VITE_APP_ID || 'deepaudit',
-  
+  APP_ID: import.meta.env.VITE_APP_ID || 'ceaudit',
+
   // API 基础URL
   API_BASE_URL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
-  
+
   // ==================== 开发环境标识 ====================
   isDev: import.meta.env.DEV,
   isProd: import.meta.env.PROD,
-  
+
   // 注意：GitHub/GitLab Token 等第三方服务配置已移至后端数据库
   // 用户可以通过 SystemConfig 页面配置，后端分析时会自动使用
 } as const;

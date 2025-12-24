@@ -5,7 +5,7 @@
  */
 
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
+
 import { Badge } from "@/components/ui/badge";
 import {
   LineChart, Line, PieChart, Pie, Cell,
@@ -14,12 +14,12 @@ import {
 import {
   Activity, AlertTriangle, Clock, Code,
   FileText, TrendingUp,
-  BarChart3, Target, ArrowUpRight, Calendar,
-  GitPullRequest, Bot, Zap, CheckCircle2,
-  Terminal, Shield, Database, MessageSquare,
+  BarChart3,
+  GitPullRequest, Bot, Zap,
+  Shield, Database, MessageSquare,
   Server
 } from "lucide-react";
-import { api, dbMode, isDemoMode } from "@/shared/config/database";
+import { api, dbMode } from "@/shared/config/database";
 import type { Project, AuditTask, ProjectStats } from "@/shared/types";
 import { getRuleSets } from "@/shared/api/rules";
 import { getPromptTemplates } from "@/shared/api/prompts";
@@ -261,14 +261,7 @@ export default function Dashboard() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'completed': case 'approved': case 'merged': return <Badge className="bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100">完成</Badge>;
-      case 'running': case 'processing': return <Badge className="bg-sky-50 text-sky-600 border-sky-100 hover:bg-sky-100 animate-pulse">进行中</Badge>;
-      case 'failed': case 'rejected': case 'closed': return <Badge className="bg-rose-50 text-rose-600 border-rose-100 hover:bg-rose-100">失败</Badge>;
-      default: return <Badge variant="outline" className="text-slate-500 border-slate-200">待处理</Badge>;
-    }
-  };
+
 
   const formatDate = (d: string) => {
     const date = new Date(d);
@@ -293,7 +286,7 @@ export default function Dashboard() {
     <div className="space-y-6 p-6 bg-slate-50/30 min-h-screen font-sans">
 
       {/* 1. KEY METRICS ROW */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="cloud-card p-5 border-l-4 border-l-sky-500">
           <div className="flex justify-between items-start">
             <div>
@@ -303,20 +296,11 @@ export default function Dashboard() {
             <div className="bg-sky-50 p-2 rounded-lg text-sky-500"><Activity className="w-5 h-5" /></div>
           </div>
         </div>
-        <div className="cloud-card p-5 border-l-4 border-l-emerald-500">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">平均质量分</p>
-              <p className="text-3xl font-bold text-slate-800 mt-1">{stats?.avg_quality_score?.toFixed(1) || '0.0'}</p>
-            </div>
-            <div className="bg-emerald-50 p-2 rounded-lg text-emerald-500"><Target className="w-5 h-5" /></div>
-          </div>
-        </div>
         <div className="cloud-card p-5 border-l-4 border-l-amber-500">
           <div className="flex justify-between items-start">
             <div>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">待修复问题</p>
-              <p className="text-3xl font-bold text-slate-800 mt-1">{stats ? stats.total_issues - stats.resolved_issues : 0}</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">累计发现</p>
+              <p className="text-3xl font-bold text-slate-800 mt-1">{stats?.total_issues || 0}</p>
             </div>
             <div className="bg-amber-50 p-2 rounded-lg text-amber-500"><AlertTriangle className="w-5 h-5" /></div>
           </div>
@@ -342,7 +326,7 @@ export default function Dashboard() {
           <div className="cloud-card p-4">
             <div className="flex items-center gap-2 mb-4">
               <TrendingUp className="w-5 h-5 text-emerald-500" />
-              <h3 className="font-bold text-slate-800">质量趋势 (近10次)</h3>
+              <h3 className="font-bold text-slate-800">质量趋势</h3>
             </div>
             <div className="h-[200px] w-full">
               {qualityTrendData.length > 0 ? (
@@ -350,7 +334,7 @@ export default function Dashboard() {
                   <LineChart data={qualityTrendData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                     <XAxis dataKey="date" fontSize={10} axisLine={false} tickLine={false} tick={{ fill: '#94a3b8' }} />
-                    <YAxis hide domain={[0, 100]} />
+                    <YAxis domain={[0, 100]} fontSize={10} tickLine={false} axisLine={false} tick={{ fill: '#94a3b8' }} />
                     <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }} />
                     <Line type="monotone" dataKey="score" stroke="#10b981" strokeWidth={3} dot={false} activeDot={{ r: 4 }} />
                   </LineChart>
@@ -368,7 +352,7 @@ export default function Dashboard() {
           <div className="cloud-card p-4">
             <div className="flex items-center gap-2 mb-4">
               <BarChart3 className="w-5 h-5 text-violet-500" />
-              <h3 className="font-bold text-slate-800">问题分布 (最新)</h3>
+              <h3 className="font-bold text-slate-800">问题分布</h3>
             </div>
             <div className="h-[200px] w-full flex items-center justify-center">
               {issueTypeData.length > 0 ? (
@@ -415,7 +399,7 @@ export default function Dashboard() {
           <div className="cloud-card p-5">
             <div className="flex items-center gap-2 mb-4 pb-2 border-b border-slate-50">
               <Database className="w-5 h-5 text-blue-500" />
-              <h3 className="font-bold text-slate-800">核心资产</h3>
+              <h3 className="font-bold text-slate-800">策略资产</h3>
             </div>
             <div className="space-y-4">
               <div>
@@ -467,7 +451,7 @@ export default function Dashboard() {
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <FileText className="w-4 h-4 text-slate-500" />
-              <h3 className="font-bold text-slate-800 text-sm">活跃项目</h3>
+              <h3 className="font-bold text-slate-800 text-base">活跃项目</h3>
             </div>
             <Link to="/projects" className="text-xs text-blue-500 hover:underline">查看全部</Link>
           </div>
@@ -489,9 +473,9 @@ export default function Dashboard() {
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-slate-500" />
-              <h3 className="font-bold text-slate-800 text-sm">最新动态 (Top 5)</h3>
+              <h3 className="font-bold text-slate-800 text-base">最新动态 (Top 5)</h3>
             </div>
-            <Link to="/audit-tasks" className="text-xs text-blue-500 hover:underline">工作台</Link>
+            <Link to="/audit-tasks" className="text-xs text-blue-500 hover:underline">查看全部</Link>
           </div>
           <div className="divide-y divide-slate-50">
             {recentActivities.length > 0 ? recentActivities.map(act => (

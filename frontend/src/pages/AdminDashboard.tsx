@@ -16,7 +16,7 @@ export default function AdminDashboard() {
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div className="flex items-center gap-2">
             <Terminal className="w-5 h-5 text-primary" />
-            <h1 className="font-bold text-slate-800">系统管理</h1>
+            <h3 className="font-bold text-slate-800">系统设置</h3>
           </div>
         </div>
       </div>

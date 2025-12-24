@@ -2640,7 +2640,11 @@ async def generate_audit_report(
         raise HTTPException(status_code=404, detail="任务不存在")
     
     project = await db.get(Project, task.project_id)
-    if not project or project.owner_id != current_user.id:
+    if not project:
+        raise HTTPException(status_code=404, detail="项目不存在")
+        
+    # Permission check: Owner or Superuser
+    if not current_user.is_superuser and project.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="无权访问此任务")
     
     # 获取此任务的所有发现
@@ -3049,7 +3053,7 @@ async def generate_audit_report(
     # Footer
     md_lines.append("---")
     md_lines.append("")
-    md_lines.append("*本报告由 DeepAudit - AI 驱动的安全分析系统生成*")
+    md_lines.append("*本报告由 CeaAudit 智能代码审计平台生成*")
     md_lines.append("")
     content = "\n".join(md_lines)
     

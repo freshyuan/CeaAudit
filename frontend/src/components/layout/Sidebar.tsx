@@ -24,7 +24,7 @@ import {
     Bot
 } from "lucide-react";
 import routes from "@/app/routes";
-import { version } from "../../../package.json";
+
 
 // Icon mapping for routes
 const routeIcons: Record<string, React.ReactNode> = {
@@ -234,14 +234,14 @@ export default function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
                         {/* System Status & Version */}
                         {!collapsed && (
                             <div className="mt-2 pt-2 border-t border-slate-100 px-3">
-                                <div className="flex items-center justify-between py-1">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                        <span className="text-[10px] text-slate-400 font-mono uppercase tracking-widest font-bold">
-                                            System Ready
-                                        </span>
+                                <div className="flex flex-col gap-1">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-[11px] font-medium text-slate-400">码到成功团队</span>
+                                        <span className="text-[10px] text-slate-300 font-mono">v0.8</span>
                                     </div>
-                                    <span className="text-[10px] text-slate-300 font-mono">v{version}</span>
+                                    <div className="text-[9px] text-slate-300 scale-90 origin-left">
+                                        Designed & Developed by Team
+                                    </div>
                                 </div>
                             </div>
                         )}

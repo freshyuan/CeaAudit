@@ -25,7 +25,7 @@ export interface RouteConfig {
 const routes: RouteConfig[] = [
   // 1. 驾驶舱 (Command Center)
   {
-    name: "仪表盘",
+    name: "审计概览",
     path: "/",
     element: <Dashboard />,
     visible: true,

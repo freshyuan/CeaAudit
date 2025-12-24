@@ -250,13 +250,11 @@ export function SystemConfig() {
       </div>
 
       <Tabs defaultValue="llm" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 bg-slate-100 border border-slate-200 p-1 h-auto gap-1 rounded-lg mb-6">
+        <TabsList className="grid w-full grid-cols-3 bg-slate-100 border border-slate-200 p-1 h-auto gap-1 rounded-lg mb-6">
           <TabsTrigger value="llm" className="data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm font-sans font-medium py-2.5 text-slate-500 transition-all rounded text-xs flex items-center gap-2">
             <Zap className="w-3 h-3" /> LLM 配置
           </TabsTrigger>
-          <TabsTrigger value="embedding" className="data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm font-sans font-medium py-2.5 text-slate-500 transition-all rounded text-xs flex items-center gap-2">
-            <Brain className="w-3 h-3" /> 嵌入模型
-          </TabsTrigger>
+
           <TabsTrigger value="analysis" className="data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm font-sans font-medium py-2.5 text-slate-500 transition-all rounded text-xs flex items-center gap-2">
             <Settings className="w-3 h-3" /> 分析参数
           </TabsTrigger>
@@ -435,10 +433,7 @@ export function SystemConfig() {
           </div>
         </TabsContent>
 
-        {/* Embedding Config */}
-        <TabsContent value="embedding" className="space-y-6">
-          <EmbeddingConfig />
-        </TabsContent>
+
 
         {/* Analysis Parameters */}
         <TabsContent value="analysis" className="space-y-6">

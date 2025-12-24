@@ -102,7 +102,7 @@ export function DatabaseManager() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `deepaudit-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `ceaudit-backup-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);

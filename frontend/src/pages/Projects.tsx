@@ -428,7 +428,7 @@ export default function Projects() {
           {/* Header */}
           <div className="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-100 flex-shrink-0">
             <span className="ml-2 font-mono text-[11px] text-slate-500 tracking-wider">
-              new_project@deepaudit
+              new_project@ceaudit
             </span>
           </div>
 
